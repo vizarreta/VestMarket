@@ -1,20 +1,15 @@
-# Off-chain component (MeshJS) — GiftCard
-# Part of vestmarket
-#
-# @meshsdk/core is pinned exactly in package.json. Since 1.9.2, MeshWallet
-# caches the wallet's UTxOs for 10 s; on 2.x a transaction's submit() clears
-# that cache, as long as the wallet and the contract share one provider object
-# (see src/node.ts). Otherwise a transaction built right after another one
-# spends UTxOs that one already spent ("Unknown transaction input"). Re-run the
-# devnet integration test before bumping it.
+set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 
-# Install dependencies only when needed — node_modules is missing, or
-# package.json changed since the last install. Keeps repeat runs fast and quiet
-# (no npm output at all when deps are already up to date). 
-#`--no-fund --no-audit --loglevel=error` trims npm's noise when it does run.
-# Delete node_modules (or `just clean`) to force a fresh install.
+# Off-chain component (MeshJS) — VestMarket
+# Part of vestmarket
+
+[unix]
 _install:
-    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --prefer-offline --no-fund --no-audit --loglevel=error; fi
+
+[windows]
+_install:
+    @if (-not (Test-Path node_modules) -or ((Get-Item package.json).LastWriteTime -gt (Get-Item node_modules).LastWriteTime)) { npm install --prefer-offline --no-fund --no-audit --loglevel=error; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
 
 # Build the importable library into dist/ (JS + type declarations).
 build: _install
@@ -27,16 +22,18 @@ test: _install
 dev: _install
     npm run start
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+# Deterministic deployment of Settings + reference scripts to Preprod (or --dry-run).
+deploy-preprod *flags: _install
+    npm run deploy:preprod -- {{flags}}
 
-# Redeem the gift card produced by the create transaction <txhash>.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Live two-wallet Preprod E2E verification flow (requires funded wallets + Demeter key).
+e2e-preprod *flags: _install
+    npm run e2e:preprod -- {{flags}}
 
+[unix]
 clean:
     @rm -rf node_modules dist
+
+[windows]
+clean:
+    @foreach ($d in @('node_modules', 'dist')) { if (Test-Path $d) { Remove-Item -Recurse -Force $d } }

@@ -21,5 +21,7 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+- [`vestmarket.md`](vestmarket.md): VestMarket protocol specification (actors, assets, validators, transactions, invariants, and threat model).
+- [`decisions.md`](decisions.md): architecture and environment decisions log.
+- [`progress.md`](progress.md): implementation and verification progress log.
+- [`giftcard.md`](giftcard.md): the initial gift-card example specification shipped by `cardano-init`.

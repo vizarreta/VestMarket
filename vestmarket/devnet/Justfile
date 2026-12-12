@@ -16,6 +16,8 @@
 #               (INDEXER_URL / INDEXER_PORT / YACI_ADMIN_URL). Off-chain
 #               components read those and connect automatically.
 
+set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
+
 build:
     @echo "Nothing to build — Yaci DevKit is a runtime devnet."
     @echo "Run 'just test' for an integration test or 'just dev' for a persistent devnet."
@@ -24,8 +26,13 @@ build:
 # The lifecycle lives in a script so teardown is guaranteed even on failure;
 # the assertions live in integration.test.mjs (standalone, Node built-in fetch,
 # reads ../blueprint/plutus.json if present).
+[unix]
 test:
     @sh scripts/devnet-test.sh
+
+[windows]
+test:
+    @if (Get-Command yaci-devkit -ErrorAction SilentlyContinue) { & "C:\Program Files\Git\bin\sh.exe" scripts/devnet-test.sh; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } } else { if ($env:CARDANO_INIT_REQUIRE_DEVNET) { Write-Error "yaci-devkit is not installed, but CARDANO_INIT_REQUIRE_DEVNET is set."; exit 1 }; Write-Output "• yaci-devkit not installed — running integration.test.mjs directly (checks ../.env or Docker devnet if running)."; node integration.test.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
 
 # Start a PERSISTENT local devnet and publish its connection details to ../.env
 # so off-chain consumers can find it (use this when iterating on transactions,
@@ -45,8 +52,14 @@ dev:
 # `yaci-devkit` wrapper writes, only if that PID is still yaci-cli) so it
 # can't restart the node, then its components, which run from ~/.yaci-cli.
 # A no-op when nothing is running.
+[unix]
 clean:
     @pid_file="$HOME/.yaci-cli/yaci-cli.pid"; if [ -f "$pid_file" ]; then pid="$(cat "$pid_file")"; if ps -p "$pid" -o comm= 2>/dev/null | grep -q yaci-cli; then kill "$pid"; fi; rm -f "$pid_file"; fi
     @pkill -f "$HOME/.yaci-cli/" 2>/dev/null || true
     @node scripts/set-env.mjs --clear
     @echo "Cleared the devnet connection details from ../.env."
+
+[windows]
+clean:
+    @node scripts/set-env.mjs --clear
+    @Write-Output "Cleared the devnet connection details from ../.env."

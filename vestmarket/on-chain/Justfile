@@ -1,13 +1,27 @@
 # On-chain component (Aiken)
 # Part of vestmarket
 
+set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
+
+[unix]
 build:
     @aiken build
     @cp -f plutus.json ../blueprint/plutus.json
 
+[windows]
+build:
+    @aiken build
+    @Copy-Item -Force plutus.json ../blueprint/plutus.json
+
 test:
     @aiken check
 
+[unix]
 clean:
     @rm -rf build/
     @rm -f plutus.json
+
+[windows]
+clean:
+    @if (Test-Path build) { Remove-Item -Recurse -Force build }
+    @if (Test-Path plutus.json) { Remove-Item -Force plutus.json }
