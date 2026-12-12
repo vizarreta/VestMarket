@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initial,describe,transact,relativePrice,tokenBalances } from "../src/market.js";
+import { initial,describe,transact,relativePrice,tokenBalances,createPosition,portfolio } from "../src/market.js";
+
+test("Bloqueo propio con inicio independiente, alerta y dos retiros",()=>{
+  const s=initial(0), day=86400000;
+  assert.throws(()=>createPosition(s,10001,5));
+  assert.throws(()=>createPosition(s,500,0));
+  createPosition(s,500,10,day);
+  const row=s.rows.at(-1);
+  assert.equal(s.balance,9500);
+  assert.equal(describe(s,row,day).available,0);
+  transact(s,row.id,"claim",null,6*day);
+  assert.equal(s.balance,9750);
+  assert.equal(portfolio(s,6*day).upcoming[0].id,row.id);
+  transact(s,row.id,"claim",null,11*day);
+  assert.equal(portfolio(s,11*day).upcoming.length,0);
+  assert.equal(s.balance,10000);
+});
+
+test("El retorno considera solo compras y conserva los retiros",()=>{
+  const s=initial(0);
+  assert.equal(portfolio(s,0).returnPct,null);
+  transact(s,0,"buy",null,0);
+  transact(s,0,"claim",null,0);
+  assert.equal(portfolio(s,0).cost,2125);
+  assert.equal(portfolio(s,0).value,2500);
+});
 
 test("Distingue descuento, precio igual y prima",()=>{
   assert.equal(relativePrice(80,100),20);

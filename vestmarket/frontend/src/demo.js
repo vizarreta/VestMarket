@@ -1,4 +1,4 @@
-import {initial,describe,transact,offers,tokenBalances,relativePrice} from "./market.js";
+import {initial,describe,transact,offers,tokenBalances,relativePrice,createPosition,portfolio} from "./market.js";
 
 const $ = s => document.querySelector(s);
 const key = "vestmarket.demo.v1";
@@ -34,11 +34,12 @@ $("#hero svg").innerHTML = series(74,i=>`
 
 function token({id,symbol,name}) {
   const dots = series(3,j=>series(6,i=>`<circle transform="rotate(${60*i+30*j} 20 20)" cx="20" cy="${14-j*5}" r="${2.3-j*.55}"/>`));
+  const index=offers.findIndex(([ticker])=>ticker===symbol);
   const mark = [
     dots,
     '<path d="M6 9l8 4q6-2 12 0l8-4-2 14q-12 15-24 0Z"/><path fill="#284fcc" d="M11 19l7 2-2 3zm18 0-7 2 2 3z"/>',
     '<path fill="#96fc64" stroke="#123e34" stroke-width="1.6" d="M8 33q-2-8 10-14Q7 6 23 6q12 0 10 10l-9 2q7 7-4 11l-1 4Z"/><circle fill="#153331" cx="23" cy="11" r="2"/>'
-  ][offers.findIndex(([ticker])=>ticker===symbol)] || `<text x="20" y="28" text-anchor="middle" font-size="23" font-weight="800">${symbol[0]}</text>`;
+  ][index] || `<text x="20" y="28" text-anchor="middle" font-size="23" font-weight="800">${symbol[0]}</text>`;
   return `<div class="token"><svg viewBox="0 0 40 40" style="background:${["#1849e1","#4974ef","#24b787","#00adb2","#162844","#6046de"][id%6]}">${mark}</svg><div><b>${symbol}</b><small>${name} · #${101+id}</small></div></div>`;
 }
 function card(r) {
@@ -53,7 +54,26 @@ function card(r) {
     <button class="detail" data-id="${r.id}">${r.owned?(r.price?"Gestionar oferta":"Gestionar posición"):"Ver oferta"} ${icon("arrow")}</button>
   </article>`;
 }
+function renderPortfolio() {
+  const panel=$("#portfolio");
+  panel.hidden=page!=="mine";
+  if(panel.hidden) return;
+  const {cost,value,returnPct,upcoming}=portfolio(state);
+  panel.innerHTML=`<div><b>Compras simuladas</b>
+    <p>${cost ? "Costo "+fmt(cost)+" ADA · Valor total "+fmt(value)+" ADA · Retorno teórico "+percent(returnPct)
+      : "Compra en el mercado para ver el retorno teórico."}</p>
+    <small>Incluye lo retirado. Usa precios ficticios fijos y excluye los bloqueos propios.</small>
+    ${upcoming.map(r=>`<p role="status">#${101+r.id} · ${r.symbol} · ${r.days?"Liberación total en "+r.days+" día(s)":"Liberación completa"}${r.price?" · En venta":""}</p>`).join("")}
+    </div><button class="primary" id="create">+ Crear posición</button>`;
+  $("#create").onclick=()=>openModal(`<h2>Crear posición</h2>
+    <p>Bloquea parte de tus ${fmt(state.balance)} ADA de prueba. Se liberarán de forma lineal desde hoy.</p>
+    <label>Monto en ADA<input name="amount" type="number" min="1" max="${state.balance}" required></label>
+    <label>Plazo en días<input name="days" type="number" min="1" max="3650" value="30" required></label>
+    <button class="primary" ${state.balance?"":"disabled"}>Simular bloqueo</button>`,
+    data=>createPosition(state,Number(data.get("amount")),Number(data.get("days"))));
+}
 function render() {
+  renderPortfolio();
   const rows = state.rows.map(r=>describe(state,r)).filter(r=>r.remaining);
   const listed = rows.filter(r=>r.price);
   const discounted = listed.filter(r=>r.discount>0);
@@ -110,7 +130,13 @@ function details(id) {
   openModal(`${token(r)}<h2>${r.owned?"Tu posición":"Detalle de la oferta"}</h2>
     ${field("En vesting",fmt(r.remaining)+" "+r.symbol)}
     ${field("Disponible hoy",fmt(r.available)+" "+r.symbol)}
-    ${field("Liberación total",new Date(state.start+offers[id][6]*86400000).toLocaleDateString("es-PE"))}
+    <figure><figcaption>Liberación acumulada · ${fmt(r.released)} de ${fmt(r.total)} ${r.symbol}</figcaption>
+    <svg viewBox="0 0 300 70" role="img" aria-label="${r.progress}% liberado">
+      <path d="M4 65L296 5" stroke="currentColor" stroke-dasharray="4 4"/>
+      <path d="M4 65l${2.92*r.progress} -${0.6*r.progress}" stroke="var(--purple)" stroke-width="3"/>
+      <circle cx="${4+2.92*r.progress}" cy="${65-0.6*r.progress}" r="4" fill="var(--purple)"/>
+    </svg>
+    <small class="line">Inicio ${new Date(r.from).toLocaleDateString("es-PE")}<span>Fin ${new Date(r.end).toLocaleDateString("es-PE")}</span></small></figure>
     ${field("Valor simulado",fmt(r.spot)+" ADA")}
     ${r.price?field("Precio",fmt(r.price)+" ADA")+field("Comparación",variation(r.discount)):""}
     ${field("Saldo demo",fmt(state.balance)+" ADA")}
@@ -136,7 +162,7 @@ $("#demo").onclick=()=>openModal(`<h2>Modo demo</h2><p>Dispones de ${fmt(state.b
 <p>Reiniciar borra las operaciones y los favoritos de prueba.</p><button class="primary">Reiniciar simulación</button>`,()=>{ state=initial();page="market";favorites=false;search.value=""; });
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");
-  if (!b) return;
+  if (!b || b.id==="claim") return;
   $("#notice").textContent="";
   if (b.dataset.page || b.id==="reset") {
     page=b.dataset.page || "market";favorites=false;search.value="";

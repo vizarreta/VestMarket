@@ -17,10 +17,36 @@ export function initial(now = Date.now()) {
     rows: offers.map((o,id) => ({id, owned: !o[4], price:o[4], claimed:0})) };
 }
 
+export function createPosition(state,amount,days,now=Date.now()) {
+  if (!Number.isSafeInteger(amount) || amount<1 || amount>state.balance)
+    throw Error("El monto debe ser positivo y no superar el saldo.");
+  if (!Number.isSafeInteger(days) || days<1 || days>3650)
+    throw Error("Elige entre 1 y 3650 días.");
+  const id=state.rows.length;
+  state.rows.push({id,owned:true,price:0,claimed:0,amount,days,start:now});
+  state.balance-=amount;
+  state.history.unshift({id,detail:"Bloqueo · "+amount+" ADA · "+days+" días",now});
+}
+
+export function portfolio(state,now=Date.now()) {
+  let cost=0, value=0;
+  const upcoming=[];
+  for(const row of state.rows) {
+    if(!row.owned) continue;
+    const r=describe(state,row,now);
+    if(r.remaining && r.days<=7) upcoming.push(r);
+    if(offers[row.id]?.[4]) {
+      cost+=offers[row.id][4];
+      value+=offers[row.id][3];
+    }
+  }
+  return {cost,value,returnPct:cost?100*(value-cost)/cost:null,upcoming};
+}
+
 export function tokenBalances(state) {
   const balances = {};
   for (const row of state.rows) {
-    const [symbol] = offers[row.id];
+    const symbol = offers[row.id]?.[0] ?? "ADA";
     if (symbol !== "ADA" && row.claimed) {
       balances[symbol] = (balances[symbol] ?? 0) + row.claimed;
     }
@@ -33,13 +59,17 @@ export function relativePrice(price,spot) {
 }
 
 export function describe(state, row, now = Date.now()) {
-  const [symbol,name,total,value,,elapsed,left] = offers[row.id];
-  const age = Math.max(0,now-state.start)/day;
+  const [symbol,name,total,value,,elapsed,left] = offers[row.id] ??
+    ["ADA","Cardano",row.amount,row.amount,0,0,row.days];
+  const start=row.start ?? state.start;
+  const age = Math.max(0,now-start)/day;
   const fraction = Math.min(1,(elapsed+age)/(elapsed+left));
-  const available = Math.max(0,Math.floor(total*fraction)-row.claimed);
+  const released = Math.floor(total*fraction);
+  const available = Math.max(0,released-row.claimed);
   const remaining = total-row.claimed;
   const spot = value*remaining/total;
-  return {...row,symbol,name,remaining,available,spot,
+  return {...row,symbol,name,remaining,available,spot,total,released,
+    from:start-elapsed*day,end:start+left*day,
     days: Math.max(0,Math.ceil(left-age)), progress:Math.floor(fraction*100),
     discount: relativePrice(row.price,spot)};
 }
