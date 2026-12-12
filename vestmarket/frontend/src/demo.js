@@ -1,6 +1,20 @@
 import {initial,describe,transact,offers,tokenBalances,relativePrice,createPosition,portfolio} from "./market.js";
 
 const $ = s => document.querySelector(s);
+function setTheme(dark) {
+  document.documentElement.classList.toggle("dark",dark);
+  $("#theme").setAttribute("aria-pressed",String(dark));
+  $("#theme").textContent=dark?"☀ Modo claro":"☾ Modo oscuro";
+}
+const themeKey="vestmarket.theme";
+let preferred;
+try { preferred=localStorage.getItem(themeKey); } catch {}
+setTheme(preferred ? preferred==="dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+$("#theme").onclick=()=>{
+  const dark=!document.documentElement.classList.contains("dark");
+  setTheme(dark);
+  try { localStorage.setItem(themeKey,dark?"dark":"light"); } catch {}
+};
 const key = "vestmarket.demo.v1";
 const fmt = n => n.toLocaleString("es-PE",{maximumFractionDigits:2});
 const percent = n => fmt(n)+" %";

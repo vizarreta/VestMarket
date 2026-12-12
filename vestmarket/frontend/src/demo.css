@@ -1,4 +1,17 @@
 *{box-sizing:border-box}
+:root.dark{color-scheme:dark;--ink:#f4f3ff;--muted:#bebdd5;--edge:#3b3b54;--purple:#b0a3ff}
+.dark body{background:#111221}
+.dark :is(header,article,dialog,#tools label,select,form input,#portfolio:not([hidden]),#balances:not([hidden])){background:#1c1d32}
+.dark #hero{background:linear-gradient(110deg,#24233e,#332958);border-color:#484064}
+.dark #hero svg{stroke:#9987ff}
+.dark p{color:#d3d2e6}
+.dark :is(.amounts,.line,#stats div+div){border-color:var(--edge)}
+.dark :is(#tabs,figure){background:#292940}
+.dark :is(.detail,#claim,#reset,#tabs .selected){background:#393260;color:#ded9ff}
+.dark :is(a,.primary){background:#6346cf}
+.dark progress::-webkit-progress-bar{background:#393951}
+.dark [role=alert]{color:#ffa9ba}
+.dark :is(.detail,#claim,#reset,a,.primary):hover{background:#5641ae;color:white}
 #portfolio:not([hidden]){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:20px;gap:14px;background:white;border:1px solid var(--edge);border-radius:16px;margin-bottom:18px}
 #portfolio small{margin-top:6px}
 #portfolio [role=status]{color:var(--purple);font-weight:600}
