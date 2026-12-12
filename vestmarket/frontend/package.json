@@ -1,0 +1,15 @@
+{
+  "name": "vestmarket-frontend",
+  "version": "0.0.0",
+  "description": "VestMarket CIP-30 web interface and Demeter/Yaci proxy server",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/frontend.test.mjs",
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,20 @@
+set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
+
+# Frontend component (Browser MeshJS + Demeter/Yaci proxy) — VestMarket
+
+build:
+    @node scripts/build.mjs
+
+test: build
+    @node --test tests/frontend.test.mjs
+
+dev *flags: build
+    @node server.mjs {{flags}}
+
+[unix]
+clean:
+    @rm -rf dist
+
+[windows]
+clean:
+    @if (Test-Path dist) { Remove-Item -Recurse -Force dist }

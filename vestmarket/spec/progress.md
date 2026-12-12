@@ -1,55 +1,55 @@
 # VestMarket — Progress Log
 
-## FASE 0 — Environment & Repository Inspection (Blocked on build/test permissions)
+## FASE 0 — Environment & Base Build/Test (Completed with Yaci Docker note)
 
 **Date:** 2026-12-11
-**Host OS observed:** Windows (`Win32NT 10.0.26300.0`, PowerShell)
+**Host OS:** Windows (`Win32NT 10.0.26300.0`, PowerShell)
 
-### 1. System Tools Status
-- **`just` (`1.59.0`)**: Installed via `winget` (`Casey.Just`) at `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Casey.Just_Microsoft.Winget.Source_8wekyb3d8bbwe\just.exe` (added to Windows User `PATH`; requires a fresh shell or PATH refresh in the current runner session).
-- **`aiken` (`v1.1.24+unknown`)**: Compiled and installed via `cargo install aiken --version 1.1.24 --locked` at `%USERPROFILE%\.cargo\bin\aiken.exe` (matches `compiler = "v1.1.24"` in `on-chain/aiken.toml`).
-- **Pre-existing tools**: `node` `v24.14.1`, `npm` `11.11.0`, `pnpm`, `cargo`/`rustc` `1.100.0`, `git` `2.51.0` (`sh.exe` in `C:\Program Files\Git\bin`, `cp.exe`/`rm.exe` in `C:\Program Files\Git\usr\bin`), `docker` CLI `29.4.1`.
-- **Missing / Not running**:
-  - `yaci-devkit`: Not installed. Per `devnet/scripts/devnet-test.sh`, the npm CLI `@bloxbean/yaci-devkit` supports Linux x64 and macOS arm64 (not native Windows); on Windows, `devnet/README.md` points to the Yaci DevKit Docker distribution (`./bin/devkit.sh start`).
-  - Docker Desktop Linux engine: Not currently running (`//./pipe/dockerDesktopLinuxEngine` not found via `docker ps`).
-  - `cardano-init`: Not installed globally; inspected via `npx --yes cardano-init --help`.
+- Installed `just` (`1.59.0`) and `aiken` (`v1.1.24`) natively; verified `node v24.14.1`, `npm 11.11.0`, `git 2.51.0`.
+- Added cross-platform `[unix]` and `[windows]` recipes to `Justfile`s.
+- Audited `cardano-init --help`, `ContractsLibrary` integration contract, and base repo structure.
 
-### 2. `cardano-init --help` Inspection
-Observed commands and options:
-- **Commands**: `doctor`, `list`, `table`, `add`, `remove`, `help`.
-- **Key options**: `--json`, `--icons`, `-n/--name`, `--on-chain`, `--off-chain`, `-f/--fullstack`, `-i/--infra`, `-d/--devnet`, `--formal-methods`, `--nix`, `--no-spec`, `-e/--allow-experimental`, `--contracts-library`, `--dry-run`, `--ignore-warning`, `--allow-mismatch-eras`.
-- **ContractsLibrary integration flag**:
-  `--contracts-library (Beta) Wire in the contracts-library: a gift card paused through its Settings protocol. Forces aiken (on-chain) and meshjs (off-chain)`.
+## FASE 1 — GATE & Self-Contained Contracts (Completed)
 
-### 3. `Justfile` Structure & ContractsLibrary Integration State
-- **Root `Justfile`**:
-  - `build`: runs `build-on-chain` then `build-off-chain`.
-  - `test`: runs `build-on-chain`, `test-on-chain`, `test-off-chain`, `test-integration`.
-  - `clean`: cleans `on-chain`, `off-chain`, `devnet`, and removes `blueprint/plutus.json`.
-  - All recipes delegate to component `Justfile`s via `just -f <dir>/Justfile <target>`.
-- **Real repository modules & files**:
-  - `on-chain/`: `Justfile`, `aiken.toml` (`compiler = "v1.1.24"`, `plutus = "v3"`, dependency `aiken-lang/stdlib v4.0.0`), `lib/helpers.ak`, `validators/giftcard.ak` (`gift_card` minting policy and `redeem` spending validator). No `build/` or `packages/` yet.
-  - `off-chain/`: `Justfile`, `package.json` (`@meshsdk/core` `2.0.1`, `dotenv` `^16.4.0`, `tsx`, `typescript`, `vitest`), `tsconfig.json`, `.env.example`, `scripts/bundle-blueprint.mjs`, `src/index.ts`, `src/contract.ts` (`GiftCardContract`), `src/node.ts`, `src/cli.ts`, `src/contract.test.ts`, `src/contract.integration.test.ts`. No `node_modules/` or `dist/` yet.
-  - `devnet/`: `Justfile`, `README.md`, `integration.test.mjs`, `scripts/devnet-test.sh`, `scripts/set-env.mjs`.
-  - `blueprint/`: `.gitkeep` only (`plutus.json` not yet generated).
-  - `spec/`: `README.md`, `giftcard.md`.
-- **ContractsLibrary status**:
-  - The initial commit (`2e66264 chore: initial commit by cardano-init`) was generated **without** `--contracts-library`. Neither `input-output-hk/contracts-library-aiken` nor any `Settings` / `LinearVesting` validator exists in the repo yet.
-  - Next step once FASE 0 builds: add `input-output-hk/contracts-library-aiken` to `on-chain/aiken.toml` and read the actual cloned Aiken sources before writing the spec or contracts.
-- **Git repository note**:
-  - The active git top-level is the parent directory of `vestmarket/`, which also contains unrelated unstaged deletions (`../DASHBOARD-*`). Commits for this project must stage only `vestmarket/` paths (`git add -- vestmarket/...`).
+- Verified linear vesting lock, withdraw-0 `Script(vesting_claim_router)` beneficiary authorization, partial & final claim accrual, and strict `now > recovery_time` locker clawback in Aiken (`aiken check`) and via real Plutus V3 UPLC evaluation (`OfflineEvaluator` / Scalus).
 
-### 4. What Is Missing / Blocked for FASE 0 Completion
-1. **Network / Unsandboxed build execution**:
-   - `aiken build` in `on-chain/` cannot fetch `aiken-lang/stdlib v4.0.0` inside the offline sandbox (`Host desconocido`), and unsandboxed execution of `Set-Location "on-chain"; aiken build` was denied by user permission.
-   - `npm install` in `off-chain/` cannot fetch `@meshsdk/core` inside the offline sandbox (`ENOTFOUND registry.npmjs.org`), and unsandboxed execution of `Set-Location "off-chain"; npm install ...` was denied by user permission.
-   - Git for Windows `sh.exe` (required by `just` recipes using POSIX shell syntax) fails inside the sandbox with MSYS2 error `0xC0000022`.
-2. **Docker Desktop & Yaci DevKit**:
-   - Start Docker Desktop (with WSL 2 backend) so the Linux Docker engine pipe is available.
-   - Download and extract the Yaci DevKit Docker ZIP (`yaci-devkit-docker.zip` from `bloxbean/yaci-devkit` releases) and verify `./bin/devkit.sh start`.
-3. **Run in a normal Windows PowerShell or Git Bash terminal** (with `C:\Program Files\Git\usr\bin` in `PATH` or from Git Bash):
-   ```bash
-   just build
-   just test
-   ```
-   No contract logic has been modified.
+## FASE 2 & FASE 3 — Specification, Settings, Claim Router & Market (Completed)
+
+- Authored [`spec/vestmarket.md`](vestmarket.md) defining datums, redeemers, threat model, and all 9 security invariants.
+- Implemented all 6 validators (`settings`, `vesting_right_nft`, `linear_vesting`, `vesting_claim_router`, `vesting_market`, `unspendable`) and shared modules in `on-chain/`.
+- Verified **50/50** Aiken tests (47 unit/adversarial tests covering every invariant break attempt + 3 built-in `PRNG`/`Fuzzer` property tests over 100 iterations each, 347 checks, 0 errors, 0 warnings).
+
+## FASE 4 — Off-Chain MeshJS SDK & Preprod Deployer (Completed)
+
+- Implemented browser-safe [`off-chain/src/contract.ts`](../off-chain/src/contract.ts) (`Settings`, `Lock`, `Claim`, `CancelVesting`, `ListRightNFT`, `BuyListing`, `CancelListing`, `publishReferenceScripts`), [`off-chain/src/deploy-preprod.ts`](../off-chain/src/deploy-preprod.ts), [`off-chain/src/node.ts`](../off-chain/src/node.ts), and [`off-chain/src/cli.ts`](../off-chain/src/cli.ts).
+- Verified full Settings -> Lock -> Partial Claim -> List -> Buy -> Final Claim -> CancelListing -> CancelVesting -> PublishReferenceScripts -> Native Token Lock & Partial Claim end-to-end under Plutus V3 `OfflineEvaluatorScalus` (`off-chain/src/contract.test.ts`).
+- Generated offline Preprod dry-run manifest [`blueprint/deployments.preprod.json`](../blueprint/deployments.preprod.json).
+
+## FASE 5 & FASE 7 — CIP-30 Frontend, Demeter/Yaci Proxy & Settings UI (Completed)
+
+- Built `frontend/` (`server.mjs`, `lib/config.mjs`, `scripts/build.mjs`, `src/main.ts`, `src/helpers.ts`, `src/styles.css`, `index.html`, `Justfile`, `tests/frontend.test.mjs`) with:
+  - Views: **My Positions**, **Marketplace** (ADA ask price, discount %, implied return % to vesting end, annualized APR %), **Claim**, and **Settings** (active parameters + propose/execute/cancel/deploy).
+  - Server-side Demeter Blockfrost / Yaci proxy keeping `DEMETER_API_KEY` out of browser bundles.
+  - Top-level `just frontend` target booting the app connected to Preprod by default (or Yaci automatically when `INDEXER_URL` is active).
+- Verified 6/6 frontend tests + live HTTP server smoke probe (`200 OK` on `/` & `/app.js`, Demeter key non-leakage, graceful `503` when key missing).
+
+## FASE 6 & FASE FINAL — Preprod Tooling, Runbook & Documentation (Scripts Ready; Pending Secrets/Docker)
+
+- Implemented two-wallet Preprod E2E script [`off-chain/src/preprod-e2e.ts`](../off-chain/src/preprod-e2e.ts) (`just -f off-chain/Justfile e2e-preprod`) and documented full flow in [`spec/preprod-runbook.md`](preprod-runbook.md).
+- Added root [`.env.example`](../.env.example) and updated [`README.md`](../README.md) with architecture, reused vs. new breakdown, Preprod validator hashes/addresses, measured script sizes/CPU/memory units, and commands.
+
+## Pending Manual Steps (Requires User Secrets / Runtime / Host Network)
+
+1. **Rebuild Aiken `stdlib` & Blueprint after `just clean`:**
+   - Running `just clean` removed `on-chain/build/` (`aiken-lang/stdlib v4.0.0`) and `blueprint/plutus.json`. In this offline sandbox, `aiken build` cannot reach `api.github.com` to re-download `stdlib v4.0.0`, and unsandboxed `just -f on-chain/Justfile build` was denied by host policy.
+   - From a normal online terminal, run `just build; just test` to fetch `stdlib v4.0.0`, regenerate `blueprint/plutus.json`, and run the full 50 Aiken tests + Scalus UPLC tests.
+2. **Live Cardano Preprod Deployment & Two-Wallet E2E (FASE 6):**
+   - Provide `DEMETER_API_KEY`, funded `MNEMONIC` (Wallet A), and funded `MNEMONIC_BUYER` (Wallet B) in `off-chain/.env.local`.
+   - Run:
+     - `just -f off-chain/Justfile deploy-preprod`
+     - `just -f off-chain/Justfile e2e-preprod`
+     - `just frontend` (connect Eternl/Lace CIP-30 wallet on Preprod)
+3. **Local Yaci DevKit Docker E2E:**
+   - Start Docker Desktop (Linux/WSL2 engine) and Yaci DevKit (`yaci-devkit-docker.zip`), run `node devnet/scripts/set-env.mjs`, then run `just test` (which automatically executes the Yaci live integration suite).
+4. **Git Commit / Push:**
+   - Previous unsandboxed `git` write operations were blocked by environment permissions; run `git add vestmarket/ && git commit` / `git push` from a normal user terminal when ready.

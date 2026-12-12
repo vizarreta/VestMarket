@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VestMarket — Secondary OTC Market for Linear Vesting</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">VM</div>
+          <div>
+            <h1>VestMarket</h1>
+            <p class="subtitle">Secondary OTC Liquidity for Cardano Linear Vesting</p>
+          </div>
+        </div>
+
+        <div class="status-cluster">
+          <div id="chainBadge" class="pill pill-muted">Loading network...</div>
+          <div id="walletPanel" class="wallet-panel">
+            <select id="walletSelect" aria-label="CIP-30 Wallet"></select>
+            <button id="connectBtn" class="btn btn-primary">Connect Wallet</button>
+          </div>
+        </div>
+      </header>
+
+      <section id="bannerArea" class="banner hidden"></section>
+
+      <section class="config-bar card">
+        <div class="config-grid">
+          <label>
+            <span>Settings Seed (txHash#index)</span>
+            <input id="settingsSeedInput" type="text" placeholder="Auto-loaded or txHash#0" />
+          </label>
+          <label>
+            <span>Settings Policy ID (override)</span>
+            <input id="settingsPolicyInput" type="text" placeholder="56-hex policy ID" />
+          </label>
+          <div class="config-actions">
+            <button id="refreshBtn" class="btn btn-secondary">Refresh On-Chain State</button>
+          </div>
+        </div>
+        <div id="contractSummary" class="contract-meta"></div>
+      </section>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="positions" role="tab">
+          My Positions <span class="tab-sub">Mis posiciones</span>
+        </button>
+        <button class="tab" data-tab="market" role="tab">
+          Marketplace <span class="tab-sub">Mercado</span>
+        </button>
+        <button class="tab" data-tab="claim" role="tab">
+          Claim <span class="tab-sub">Cobrar</span>
+        </button>
+        <button class="tab" data-tab="settings" role="tab">
+          Settings <span class="tab-sub">Protocol</span>
+        </button>
+      </nav>
+
+      <main>
+        <!-- TAB 1: MY POSITIONS -->
+        <section id="tab-positions" class="tab-panel active">
+          <div class="two-col">
+            <article class="card">
+              <h2>Lock Linear Vesting Position</h2>
+              <p class="muted">
+                Creates an immutable <code>linear_vesting</code> UTxO controlled by a withdraw-0
+                <code>vesting_claim_router</code> bound to a one-shot <code>VEST_RIGHT</code> NFT.
+              </p>
+              <form id="lockForm" class="form-grid">
+                <label>
+                  <span>Initial NFT Holder Address</span>
+                  <input id="lockHolderInput" type="text" placeholder="Defaults to connected wallet" />
+                </label>
+                <div class="form-row">
+                  <label>
+                    <span>Asset Type</span>
+                    <select id="lockAssetType">
+                      <option value="ADA">ADA (lovelace)</option>
+                      <option value="TOKEN">Native Token (policy.assetHex)</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Total Amount (ADA or base token units)</span>
+                    <input id="lockAmountInput" type="text" value="50" required />
+                  </label>
+                </div>
+                <div id="lockTokenFields" class="form-row hidden">
+                  <label>
+                    <span>Policy ID (56 hex)</span>
+                    <input id="lockPolicyInput" type="text" placeholder="56-char hex policy ID" />
+                  </label>
+                  <label>
+                    <span>Asset Name (hex)</span>
+                    <input id="lockAssetHexInput" type="text" placeholder="hex bytes e.g. 56455354" />
+                  </label>
+                </div>
+                <div class="form-row">
+                  <label>
+                    <span>Start Offset (minutes from now)</span>
+                    <input id="lockStartOffsetInput" type="number" value="0" min="0" />
+                  </label>
+                  <label>
+                    <span>Vesting Duration (minutes)</span>
+                    <input id="lockDurationInput" type="number" value="60" min="1" required />
+                  </label>
+                  <label>
+                    <span>Recovery Delay After End (minutes)</span>
+                    <input id="lockRecoveryInput" type="number" value="120" min="1" required />
+                  </label>
+                </div>
+                <button type="submit" class="btn btn-primary">Mint Right NFT &amp; Lock Position</button>
+              </form>
+            </article>
+
+            <article class="card">
+              <h2>Track External Right Policy ID</h2>
+              <p class="muted">
+                Owned <code>VEST_RIGHT</code> NFTs in your wallet are auto-detected. Add a policy ID
+                below to watch a listed or third-party position.
+              </p>
+              <form id="watchForm" class="inline-form">
+                <input id="watchPolicyInput" type="text" placeholder="rightPolicyId (56 hex)" />
+                <button type="submit" class="btn btn-secondary">Watch Policy</button>
+              </form>
+              <div id="walletNftList" class="stack-list"></div>
+            </article>
+          </div>
+
+          <article class="card mt-lg">
+            <h2>All Active Linear Vesting UTxOs</h2>
+            <div id="vestingPositionsList" class="cards-grid"></div>
+          </article>
+        </section>
+
+        <!-- TAB 2: MARKETPLACE -->
+        <section id="tab-market" class="tab-panel">
+          <div class="two-col">
+            <article class="card">
+              <h2>List Vesting Right NFT for Sale</h2>
+              <p class="muted">
+                Locks your transferable <code>VEST_RIGHT</code> NFT at <code>vesting_market</code> with
+                an exact fractional ask price (<code>price_num / price_den</code> lovelace).
+              </p>
+              <form id="listForm" class="form-grid">
+                <label>
+                  <span>Right Policy ID (56 hex)</span>
+                  <input id="listPolicyInput" type="text" placeholder="Policy ID of VEST_RIGHT NFT" required />
+                </label>
+                <label>
+                  <span>Paired Vesting UTxO (txHash#outputIndex)</span>
+                  <input id="listVestingRefInput" type="text" placeholder="Auto-filled or txHash#0" required />
+                </label>
+                <div class="form-row">
+                  <label>
+                    <span>Price Numerator (lovelace)</span>
+                    <input id="listPriceNumInput" type="text" value="40000000" required />
+                  </label>
+                  <label>
+                    <span>Price Denominator</span>
+                    <input id="listPriceDenInput" type="text" value="1" required />
+                  </label>
+                </div>
+                <div id="listFeePreview" class="metric-note"></div>
+                <button type="submit" class="btn btn-primary">Create Listing</button>
+              </form>
+            </article>
+
+            <article class="card">
+              <h2>OTC Yield &amp; Discount Evaluator</h2>
+              <p class="muted">
+                For native-token vestings, adjust the assumed spot price (ADA per base token unit) to
+                recompute discount % and annualized APR across all open listings.
+              </p>
+              <label>
+                <span>Assumed Spot Price for Native Tokens (lovelace per base unit)</span>
+                <input id="spotPriceInput" type="number" value="1" min="1" />
+              </label>
+              <div id="otcPreviewMetrics" class="metrics-strip mt-md"></div>
+            </article>
+          </div>
+
+          <article class="card mt-lg">
+            <h2>Secondary OTC Order Book</h2>
+            <div id="marketListingsList" class="cards-grid"></div>
+          </article>
+        </section>
+
+        <!-- TAB 3: CLAIM -->
+        <section id="tab-claim" class="tab-panel">
+          <article class="card">
+            <h2>Claim Unlocked Vesting Allocation (Withdraw-0 Router)</h2>
+            <p class="muted">
+              Only the holder proving custody of the position's <code>VEST_RIGHT</code> NFT in a
+              signed input can authorize the <code>vesting_claim_router</code> withdrawal and receive
+              unlocked tokens.
+            </p>
+            <div id="claimPositionsList" class="cards-grid mt-md"></div>
+          </article>
+        </section>
+
+        <!-- TAB 4: SETTINGS (FASE 7) -->
+        <section id="tab-settings" class="tab-panel">
+          <div class="two-col">
+            <article class="card">
+              <h2>Active Protocol Settings</h2>
+              <div id="settingsStatusPanel" class="stack-list"></div>
+            </article>
+
+            <article class="card">
+              <h2>Governance &amp; Deployment Controls</h2>
+              <div class="form-section">
+                <h3>Propose Timelocked Update (Admin Only)</h3>
+                <form id="proposeSettingsForm" class="form-grid">
+                  <div class="form-row">
+                    <label>
+                      <span>New Fee (bps, max 1000)</span>
+                      <input id="propFeeInput" type="number" value="250" min="0" max="1000" required />
+                    </label>
+                    <label>
+                      <span>New Update Delay (ms)</span>
+                      <input id="propDelayInput" type="number" value="300000" min="1" required />
+                    </label>
+                  </div>
+                  <label>
+                    <span>New Treasury Address</span>
+                    <input id="propTreasuryInput" type="text" placeholder="addr_test1..." required />
+                  </label>
+                  <button type="submit" class="btn btn-secondary">Propose Settings Update</button>
+                </form>
+                <div class="btn-row mt-md">
+                  <button id="execSettingsBtn" class="btn btn-primary" type="button">
+                    Execute Pending Update
+                  </button>
+                  <button id="cancelSettingsBtn" class="btn btn-danger" type="button">
+                    Cancel Pending Update
+                  </button>
+                </div>
+              </div>
+
+              <hr class="divider" />
+
+              <div class="form-section">
+                <h3>Deploy New Settings Singleton</h3>
+                <form id="deploySettingsForm" class="form-grid">
+                  <div class="form-row">
+                    <label>
+                      <span>Fee (bps, max 1000)</span>
+                      <input id="depFeeInput" type="number" value="250" min="0" max="1000" required />
+                    </label>
+                    <label>
+                      <span>Update Delay (ms)</span>
+                      <input id="depDelayInput" type="number" value="300000" min="1" required />
+                    </label>
+                  </div>
+                  <label>
+                    <span>Treasury Address</span>
+                    <input id="depTreasuryInput" type="text" placeholder="Defaults to connected wallet" />
+                  </label>
+                  <button type="submit" class="btn btn-secondary">Deploy Settings</button>
+                </form>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+
+      <section class="card log-card">
+        <div class="log-header">
+          <h3>Activity Log</h3>
+          <button id="clearLogBtn" class="btn btn-ghost">Clear</button>
+        </div>
+        <pre id="activityLog" class="activity-log">Ready.</pre>
+      </section>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
