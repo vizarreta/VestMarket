@@ -32,6 +32,7 @@ import {
   formatAda,
   formatRelativeDuration,
   hexToAscii,
+  matchesDeployment,
   parseSeedInput,
   safeValidFromMs,
   shortHex,
@@ -282,7 +283,12 @@ class VestMarketApp {
       );
     }
 
-    const depSettings = this.runtime.manifest.deployment?.validators?.settings;
+    const deployment = this.runtime.manifest.deployment;
+    if (!matchesDeployment(this.runtime.network, deployment)) {
+      this.log("No matching live deployment manifest. Settings were not filled automatically.");
+      return;
+    }
+    const depSettings = deployment?.validators?.settings;
     if (depSettings) {
       if (depSettings.seedTxHash) {
         el<HTMLInputElement>("settingsSeedInput").value =
@@ -320,9 +326,14 @@ class VestMarketApp {
     const walletId = el<HTMLSelectElement>("walletSelect").value;
     if (!walletId) return;
     try {
-      this.wallet = await BrowserWallet.enable(walletId);
-      this.walletAddress = await this.wallet.getChangeAddress();
-      const cred = addressToCredential(this.walletAddress);
+      const wallet = await BrowserWallet.enable(walletId);
+      if (await wallet.getNetworkId() !== this.getNetworkId()) {
+        throw new Error(`Switch your wallet to ${this.runtime.network} and reconnect.`);
+      }
+      const address = await wallet.getChangeAddress();
+      const cred = addressToCredential(address);
+      this.wallet = wallet;
+      this.walletAddress = address;
       this.walletPaymentHash = cred.type === "KEY" ? cred.hash : "";
       const btn = el<HTMLButtonElement>("connectBtn");
       btn.textContent = shortHex(this.walletAddress, 12, 6);

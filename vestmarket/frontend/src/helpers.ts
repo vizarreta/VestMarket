@@ -1,3 +1,10 @@
+export function matchesDeployment(network: string, deployment?: {
+  network: string;
+  dryRun: boolean;
+} | null): boolean {
+  return deployment?.network === network && deployment.dryRun === false;
+}
+
 export type ListingMetrics = {
   spotValueLovelace: number;
   askPriceLovelace: number;

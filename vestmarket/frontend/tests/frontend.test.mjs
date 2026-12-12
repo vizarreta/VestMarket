@@ -160,6 +160,14 @@ test("helpers module evaluates OTC discount and implied yield cleanly", async ()
   assert.ok(Math.abs(offer.metrics.impliedReturnPct - 33.333333) < 1e-3);
 });
 
+test("only prefill settings from a matching live deployment", async () => {
+  const { matchesDeployment } = await import("../src/helpers.ts");
+  assert.equal(matchesDeployment("preprod", null), false);
+  assert.equal(matchesDeployment("preprod", {network:"preprod",dryRun:true}), false);
+  assert.equal(matchesDeployment("preprod", {network:"preview",dryRun:false}), false);
+  assert.equal(matchesDeployment("preprod", {network:"preprod",dryRun:false}), true);
+});
+
 test("loadManifest degrades cleanly when blueprint directory is empty", () => {
   const emptyRoot = mkdtempSync(join(tmpdir(), "vm-empty-"));
   try {
