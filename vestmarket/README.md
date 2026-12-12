@@ -1,5 +1,29 @@
 # VestMarket
 
+## Probar la aplicación en español
+
+Ejecuta `just frontend` y abre [el mercado de demostración](http://127.0.0.1:3000/demo.html).
+Sin proveedor configurado, la página principal también abre esta vista.
+Si ya compilaste el proyecto, puedes arrancarlo con `node frontend/server.mjs`.
+
+La demo incluye 10 000 ADA ficticios y una posición inicial. En **Mercado** puedes
+ordenar ofertas, guardar favoritas y simular una compra. En **Mis posiciones**
+puedes retirar la parte liberada, publicar una oferta o retirarla. **Actividad**
+muestra el historial. Pulsa **Modo demo** para reiniciar los datos locales.
+Los precios son ficticios. **Mis posiciones** agrupa los tokens retirados por activo.
+El descuento medio incluye solo ofertas por debajo del valor simulado.
+En **Mis posiciones** puedes crear un bloqueo de ADA de 1 a 3650 días.
+Consulta el gráfico en el detalle. La cartera muestra el retorno teórico de las
+compras y avisos de liberación total a siete días o menos cuando se abre la vista.
+El selector de tema está al pie de la página.
+No hay comisiones ni liquidación de ventas entre usuarios en la simulación.
+
+**Conectar billetera** abre la interfaz original en inglés en `/index.html`.
+Las operaciones de la demo nunca se transfieren a la red.
+La conexión distingue mainnet de testnet. Verifica en la billetera qué red de
+pruebas está activa. Solo se autocompletan datos de un manifiesto de la red
+seleccionada con `dryRun: false`.
+
 Secondary OTC marketplace for Cardano linear vesting positions, enabling holders of time-locked ADA or native-token vesting schedules to sell future claim rights at a market-discovered discount without selling underlying tokens on spot exchanges.
 
 ## Team
