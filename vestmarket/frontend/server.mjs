@@ -141,7 +141,9 @@ export function createAppServer(options = {}) {
     }
 
     // Serve static files cleanly inside distDir
-    const relPath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+    const home = !cfg.ready && existsSync(resolve(distDir, "demo.html"))
+      ? "demo.html" : "index.html";
+    const relPath = pathname === "/" ? home : pathname.replace(/^\/+/, "");
     const safePath = resolve(distDir, relPath);
     if (!safePath.startsWith(resolve(distDir))) {
       res.writeHead(403);

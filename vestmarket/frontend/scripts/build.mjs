@@ -138,8 +138,12 @@ export default { randomBytes, pbkdf2Sync, createHash };
 }
 
 async function main() {
-  const esbuild = await loadEsbuild();
   mkdirSync(distDir, { recursive: true });
+  copyFileSync(resolve(frontendDir, "demo.html"), resolve(distDir, "demo.html"));
+  for (const name of ["demo.css", "demo.js", "market.js"]) {
+    copyFileSync(resolve(frontendDir, "src", name), resolve(distDir, name));
+  }
+  const esbuild = await loadEsbuild();
 
   const injectBanner = `
 import { Buffer as __NodeBuffer } from "buffer";

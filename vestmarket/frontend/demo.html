@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VestMarket · Mercado de vesting</title>
+<link rel="stylesheet" href="demo.css">
+<header><div class="wrap">
+<strong><svg width="36" height="34" viewBox="0 0 36 34"><path fill="#6244ee" d="M0 3h10l9 17 9-17h8L20 33h-4Z"/><path fill="#a493ff" d="M14 3h10l-5 10Z"/></svg>VestMarket</strong>
+<nav><button data-page="market">Mercado</button><button data-page="mine">Mis posiciones</button><button data-page="history">Actividad</button></nav>
+<button id="demo">Modo demo</button><a href="index.html" aria-label="Conectar billetera">Conectar billetera</a>
+</div></header>
+<main class="wrap">
+<section id="hero"><svg aria-hidden="true" viewBox="0 0 1100 220" preserveAspectRatio="none"></svg>
+<h1></h1><p></p><div id="stats"></div></section>
+<section id="tools">
+<div id="tabs"><button id="all">Todas las ofertas</button><button id="stars">Favoritas</button></div>
+<label><input type="search" placeholder="Buscar activo" aria-label="Buscar activo"></label>
+<select aria-label="Ordenar ofertas"><option value="default">Destacadas</option><option value="discount">Mayor descuento</option><option value="price">Menor precio</option><option value="days">Menor plazo</option></select>
+</section>
+<div id="balances" hidden></div>
+<div id="notice" role="status"></div>
+<div id="results"></div>
+<footer>Simulación local · Precios ficticios · Sin fondos reales</footer>
+</main>
+<dialog><form><button type="button" id="close" aria-label="Cerrar">×</button><section></section></form></dialog>
+<script type="module" src="demo.js"></script>
+</html>
