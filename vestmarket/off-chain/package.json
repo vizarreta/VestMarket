@@ -1,7 +1,7 @@
 {
   "name": "vestmarket-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard bindings for vestmarket — importable as a library",
+  "description": "Off-chain VestMarket MeshJS bindings and deployment scripts",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -27,6 +27,10 @@
     "typecheck": "tsc --noEmit",
     "prestart": "npm run bundle-blueprint",
     "start": "tsx src/cli.ts",
+    "predeploy:preprod": "npm run bundle-blueprint",
+    "deploy:preprod": "tsx src/deploy-preprod.ts",
+    "pree2e:preprod": "npm run bundle-blueprint",
+    "e2e:preprod": "tsx src/preprod-e2e.ts",
     "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests"
   },

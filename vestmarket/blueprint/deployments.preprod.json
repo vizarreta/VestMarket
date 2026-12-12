@@ -1,0 +1,30 @@
+{
+  "network": "preprod",
+  "deployedAtIso": null,
+  "dryRun": true,
+  "validators": {
+    "linearVesting": {
+      "hash": "0c6e8724be3bae4be9d4f1db184991ccda96bc92811ef404993962d4",
+      "address": "addr_test1wqxxapeyhca6ujlf6ncakxzfj8xd494uj2q3aaqynyuk94qcf9aug",
+      "bytes": 2038
+    },
+    "unspendable": {
+      "hash": "288fea77a0f674c6080aadd8ed3ca42cd5a920bf1f00c0d3e63306e4",
+      "address": "addr_test1wq5gl6nh5rm8f3sgp2ka3mfu5skdt2fqhu0spsxnucesdeqxrttf6",
+      "bytes": 94
+    },
+    "vestingRightNft": {
+      "bytes": 444,
+      "parameterizedBy": [
+        "seed_utxo"
+      ]
+    },
+    "vestingClaimRouter": {
+      "bytes": 1887,
+      "parameterizedBy": [
+        "right_policy_id",
+        "right_asset_name"
+      ]
+    }
+  }
+}

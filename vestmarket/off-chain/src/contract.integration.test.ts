@@ -4,20 +4,8 @@ import { config as loadDotenv } from "dotenv";
 import { MeshWallet, YaciProvider } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { GiftCardContract, hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint, VestMarketContract } from "./contract.js";
 import { resolveNetwork } from "./node.js";
-
-// End-to-end integration test: a full mint→lock→redeem round-trip against a
-// real local devnet (Yaci DevKit). It is gated so it runs ONLY when a devnet is
-// available and the on-chain blueprint has been built:
-//
-//   • INDEXER_URL — written to ../.env by `just -f test/Justfile dev`, or
-//     exported by the testing component's ephemeral `just test`.
-//   • a bundled blueprint — produced by the on-chain `just build`.
-//
-// Otherwise it skips, so `just test` stays green with no devnet. This file ends
-// in `.test.ts`, so it is excluded from the library build (tsconfig) and never
-// reaches the importable package — only the unit-tested `contract.ts` does.
 
 for (const path of ["../.env", ".env.local", ".env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
@@ -26,28 +14,18 @@ for (const path of ["../.env", ".env.local", ".env"]) {
 const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
 const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
 const canRun = indexerUrl !== "" && hasBundledBlueprint();
-
-// When set (by the end-to-end CI smoke test), a skip is a failure — but only
-// once a devnet is actually live (INDEXER_URL set). The top-level `just test`
-// also runs this suite standalone with no devnet (blank INDEXER_URL) before the
-// devnet phase; that skip is expected and must stay green. So strict mode fails
-// only when the devnet is up yet the round-trip still can't run (e.g. the
-// on-chain blueprint wasn't bundled) — a real, actionable breakage.
 const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
 
 if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
-  describe("GiftCard round-trip on a Yaci devnet", () => {
+  describe("VestMarket round-trip on a Yaci devnet", () => {
     it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is live)", () => {
-      throw new Error(
-        "Devnet is live but no bundled blueprint — build the on-chain component first.",
-      );
+      throw new Error("Devnet is live but no bundled blueprint.");
     });
   });
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Poll `fn` until `ok(result)` or we run out of tries. */
 async function poll<T>(
   fn: () => Promise<T>,
   ok: (v: T) => boolean,
@@ -60,13 +38,9 @@ async function poll<T>(
     if (ok(last)) return last;
     await wait(ms);
   }
-  throw new Error("timed out waiting for the devnet to reach the expected state");
+  throw new Error("timed out waiting for devnet state");
 }
 
-/**
- * Wait until a submitted tx is on-chain (its outputs are queryable). The
- * indexer returns 404 for a not-yet-included tx, so tolerate errors and retry.
- */
 async function confirmed(
   provider: YaciProvider,
   txHash: string,
@@ -78,67 +52,117 @@ async function confirmed(
       const utxos = await provider.fetchUTxOs(txHash);
       if (utxos.length > 0) return;
     } catch {
-      // not indexed yet — keep waiting
+      // not indexed yet
     }
     await wait(ms);
   }
-  throw new Error(`tx ${txHash} was not confirmed on the devnet in time`);
+  throw new Error(`tx ${txHash} not confirmed on devnet in time`);
 }
 
-(canRun ? describe : describe.skip)("GiftCard round-trip on a Yaci devnet", () => {
-  it("mints + locks a gift card, then redeems it", async () => {
+(canRun ? describe : describe.skip)("VestMarket round-trip on a Yaci devnet", () => {
+  it("runs Settings -> Lock -> Partial Claim -> List -> Buy -> Final Claim", async () => {
     const provider = new YaciProvider(indexerUrl, adminUrl);
 
-    // A fresh throwaway wallet — no seed phrase needed, the devnet faucet funds
-    // it. (brew() returns the mnemonic words; tolerate string or string[].)
-    const brewed = MeshWallet.brew();
-    const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
-    const wallet = new MeshWallet({
-      networkId: 0,
-      fetcher: provider,
-      submitter: provider,
-      key: { type: "mnemonic", words },
-    });
-    await wallet.init();
-    const address = await wallet.getChangeAddress();
-
-    // Fund from the faucet: a small UTxO usable as collateral + a large one to
-    // spend. NOTE: Yaci's topup amount is in ADA, not lovelace. Wait until both
-    // UTxOs are indexed before building a transaction.
-    await provider.addressTopup(address, "10"); // 10 ADA (collateral)
-    await provider.addressTopup(address, "10000"); // 10,000 ADA (funds)
-    await poll(
-      () => provider.fetchAddressUTxOs(address),
-      (utxos) => utxos.length >= 2,
-    );
-
-    const network = await resolveNetwork(
-      {
-        network: "preview",
+    const makeWallet = async () => {
+      const brewed = MeshWallet.brew();
+      const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+      const wallet = new MeshWallet({
         networkId: 0,
-        provider: { kind: "yaci", url: indexerUrl, adminUrl },
-        mnemonic: words,
-      },
+        fetcher: provider,
+        submitter: provider,
+        key: { type: "mnemonic", words },
+      });
+      await wallet.init();
+      const address = await wallet.getChangeAddress();
+      await provider.addressTopup(address, "10");
+      await provider.addressTopup(address, "10000");
+      await poll(
+        () => provider.fetchAddressUTxOs(address),
+        (utxos) => utxos.length >= 2,
+      );
+      return { wallet, address };
+    };
+
+    const seller = await makeWallet();
+    const buyer = await makeWallet();
+    const network = await resolveNetwork(
+      { network: "preview", provider: { kind: "yaci", url: indexerUrl, adminUrl } },
       provider,
     );
-    const contract = new GiftCardContract({ provider, network, wallet });
 
-    // Create: mint a unique token and lock 5 ADA at the redeem script address.
-    const create = await contract.createGiftCard("IntegrationGift", {
-      lovelace: 5_000_000n,
+    const sellerContract = new VestMarketContract({ provider, network, wallet: seller.wallet });
+    const buyerContract = new VestMarketContract({ provider, network, wallet: buyer.wallet });
+
+    const deployed = await sellerContract.deploySettings({
+      feeBps: 250,
+      treasuryAddress: seller.address,
+      adminAddressOrCredential: seller.address,
+      updateDelayMs: 1000,
     });
-    await create.sign();
-    await create.submit();
-    await confirmed(provider, create.txHash);
+    await deployed.built.sign();
+    await deployed.built.submit();
+    await confirmed(provider, deployed.built.txHash);
 
-    const giftUtxo = await contract.getGiftCardUtxo(create.txHash);
-    expect(giftUtxo, "the create tx should produce a gift-card UTxO").toBeDefined();
+    const settingsUtxo = (
+      await provider.fetchAddressUTxOs(deployed.scripts.settingsAddress)
+    )[0]!;
 
-    // Redeem: burn the token and release the locked assets back to the wallet.
-    const redeem = await contract.redeemGiftCard(giftUtxo!);
-    await redeem.sign();
-    await redeem.submit();
-    await confirmed(provider, redeem.txHash);
-    expect(redeem.txHash).toMatch(/^[0-9a-f]{64}$/);
+    const nowMs = Date.now();
+    const locked = await sellerContract.lockVestingPosition({
+      initialHolderAddress: seller.address,
+      startTimeMs: nowMs - 20_000,
+      endTimeMs: nowMs + 60_000,
+      recoveryTimeMs: nowMs + 120_000,
+      vestedPolicy: "",
+      vestedAssetNameHex: "",
+      totalAmount: 40_000_000n,
+    });
+    await locked.built.sign();
+    await locked.built.submit();
+    await confirmed(provider, locked.built.txHash);
+
+    const core = sellerContract.getCoreAddresses();
+    const vestingUtxo = (await provider.fetchAddressUTxOs(core.linearVestingAddress))[0]!;
+    const sellerNft = (await provider.fetchAddressUTxOs(seller.address)).find((u) =>
+      u.output.amount.some((a) => a.unit === locked.scripts.rightUnit),
+    )!;
+
+    const listTx = await sellerContract.listRightNft({
+      settingsPolicyId: deployed.scripts.settingsPolicyId,
+      nftUtxo: sellerNft,
+      rightPolicyId: locked.scripts.rightPolicyId,
+      priceNum: 20_000_000n,
+      priceDen: 1n,
+      vestingUtxoRef: vestingUtxo.input,
+    });
+    await listTx.sign();
+    await listTx.submit();
+    await confirmed(provider, listTx.txHash);
+
+    const listingUtxo = (
+      await provider.fetchAddressUTxOs(deployed.scripts.marketAddress)
+    )[0]!;
+    const buyTx = await buyerContract.buyListing({
+      settingsPolicyId: deployed.scripts.settingsPolicyId,
+      settingsUtxo,
+      listingUtxo,
+    });
+    await buyTx.sign();
+    await buyTx.submit();
+    await confirmed(provider, buyTx.txHash);
+
+    const buyerNft = (await provider.fetchAddressUTxOs(buyer.address)).find((u) =>
+      u.output.amount.some((a) => a.unit === locked.scripts.rightUnit),
+    )!;
+    const claimTx = await buyerContract.claimVesting({
+      vestingUtxo,
+      rightPolicyId: locked.scripts.rightPolicyId,
+      holderNftUtxo: buyerNft,
+      validFromMs: nowMs - 5_000,
+    });
+    await claimTx.sign();
+    await claimTx.submit();
+    await confirmed(provider, claimTx.txHash);
+    expect(claimTx.txHash).toMatch(/^[0-9a-f]{64}$/);
   }, 180_000);
 });

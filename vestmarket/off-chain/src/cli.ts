@@ -1,127 +1,103 @@
-import { getBundledValidators, hasBundledBlueprint } from "./contract.js";
-import { createGiftCardContractFromEnv, loadEnv, topupOnDevnet } from "./node.js";
-
-// Runnable entry point for `just dev` / `npm start` and the `create` / `redeem`
-// commands. It submits real transactions when the blueprint is bundled and the
-// required environment variables are present, and degrades to guidance
-// otherwise. The blueprint is bundled from ../blueprint/plutus.json before this
-// runs (the npm "pre" hooks call scripts/bundle-blueprint.mjs).
-//
-//   npm start                       # status: blueprint + env readiness
-//   npx tsx src/cli.ts create <name> <lovelace>
-//   npx tsx src/cli.ts redeem <createTxHash>
+import {
+  getBundledValidators,
+  hasBundledBlueprint,
+  VestMarketContract,
+} from "./contract.js";
+import {
+  createVestMarketContractFromEnv,
+  loadEnv,
+  topupOnDevnet,
+} from "./node.js";
 
 function printStatus(): void {
   if (!hasBundledBlueprint()) {
     console.log("No blueprint bundled.");
-    console.log(
-      "Build the on-chain component first:  just -f ../on-chain/Justfile build",
-    );
+    console.log("Build on-chain first:  just build-on-chain");
     return;
   }
 
-  const { giftCard, redeem } = getBundledValidators();
-  console.log("Bundled on-chain blueprint:");
-  console.log(`  gift_card (mint):  ${giftCard.length} hex chars`);
-  console.log(`  redeem    (spend): ${redeem.length} hex chars`);
+  const v = getBundledValidators();
+  const offline = new VestMarketContract({
+    network: "preprod",
+    wallet: undefined as never,
+  });
+  const core = offline.getCoreAddresses();
+
+  console.log("Bundled VestMarket blueprint:");
+  console.log(`  linear_vesting       (spend):    ${v.linearVesting.length / 2} bytes (${core.linearVestingAddress})`);
+  console.log(`  settings             (mint/sp):  ${v.settings.length / 2} bytes`);
+  console.log(`  vesting_right_nft    (mint):     ${v.vestingRightNft.length / 2} bytes`);
+  console.log(`  vesting_claim_router (withdraw): ${v.vestingClaimRouter.length / 2} bytes`);
+  console.log(`  vesting_market       (spend):    ${v.vestingMarket.length / 2} bytes`);
+  console.log(`  unspendable          (spend):    ${v.unspendable.length / 2} bytes (${core.unspendableAddress})`);
   console.log("");
 
   const env = loadEnv();
   if (env.ok) {
-    console.log("Environment ready.");
-    console.log("Run a transaction:");
-    console.log("  npx tsx src/cli.ts create <tokenName> <lovelace>");
-    console.log("  npx tsx src/cli.ts redeem <createTxHash>");
+    console.log(`Environment ready (${env.env.network}, ${env.env.provider.kind}).`);
+    console.log("Commands:");
+    console.log("  npm run deploy:preprod -- --dry-run");
+    console.log("  npm run deploy:preprod");
   } else {
-    console.log("To submit transactions, set the following (see .env.example):");
+    console.log("To submit transactions, configure:");
     for (const key of env.missing) console.log(`  - ${key}`);
   }
 }
 
-function requireEnv() {
-  if (!hasBundledBlueprint()) {
-    throw new Error(
-      "No blueprint bundled. Build on-chain first: " +
-        "just -f ../on-chain/Justfile build",
-    );
+async function lockAdaPosition(
+  lovelaceStr: string,
+  durationMinutesStr: string,
+): Promise<void> {
+  const envResult = loadEnv();
+  if (!envResult.ok) {
+    throw new Error(`Missing configuration: ${envResult.missing.join(", ")}`);
   }
-  const env = loadEnv();
-  if (!env.ok) {
-    throw new Error(
-      `Missing required configuration: ${env.missing.join(", ")}. ` +
-        "See .env.example.",
-    );
-  }
-  return env.env;
-}
+  const { contract, wallet, provider } = await createVestMarketContractFromEnv({
+    env: envResult.env,
+  });
+  const holder = await wallet.getChangeAddress();
+  await topupOnDevnet(provider, holder, "10000");
 
-async function create(tokenName: string, lovelace: string): Promise<void> {
-  const env = requireEnv();
-  const { contract, wallet, provider } = await createGiftCardContractFromEnv({ env });
-
-  // On a local devnet, top the wallet up from the faucet so a fresh wallet has
-  // funds + collateral. Amount is in ADA. No-op (and not needed) on Blockfrost.
-  const address = await wallet.getChangeAddress();
-  const topped = await topupOnDevnet(provider, address, "10000"); // 10,000 ADA
-  if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
-
-  const built = await contract.createGiftCard(tokenName, { lovelace: BigInt(lovelace) });
-  await built.sign(); // the wallet signs
-  await built.submit();
-  const { txHash } = built;
-
-  console.log(`Gift card "${tokenName}" created.`);
-  console.log(`  tx: ${txHash}`);
-  console.log("Once it is confirmed on chain, redeem it with:");
-  console.log(`  npx tsx src/cli.ts redeem ${txHash}`);
-}
-
-async function redeem(createTxHash: string): Promise<void> {
-  const env = requireEnv();
-  const { contract } = await createGiftCardContractFromEnv({ env });
-
-  const giftCardUtxo = await contract.getGiftCardUtxo(createTxHash);
-  if (giftCardUtxo === undefined) {
-    throw new Error(
-      `No gift-card UTxO (output with an inline datum) found in tx ${createTxHash}.`,
-    );
-  }
-
-  const built = await contract.redeemGiftCard(giftCardUtxo);
+  const now = Date.now();
+  const durationMs = Number(durationMinutesStr) * 60_000;
+  const { built, seed, scripts } = await contract.lockVestingPosition({
+    initialHolderAddress: holder,
+    startTimeMs: now,
+    endTimeMs: now + durationMs,
+    recoveryTimeMs: now + durationMs * 2,
+    vestedPolicy: "",
+    vestedAssetNameHex: "",
+    totalAmount: BigInt(lovelaceStr),
+  });
   await built.sign();
   await built.submit();
-  const { txHash } = built;
 
-  console.log("Gift card redeemed; assets released to your wallet.");
-  console.log(`  tx: ${txHash}`);
+  console.log("Locked linear vesting position:");
+  console.log(`  txHash:        ${built.txHash}`);
+  console.log(`  rightSeed:     ${seed.txHash}#${seed.outputIndex}`);
+  console.log(`  rightPolicyId: ${scripts.rightPolicyId}`);
+  console.log(`  routerHash:    ${scripts.routerHash}`);
 }
 
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
-
   switch (command) {
     case undefined:
     case "status":
       printStatus();
       break;
-    case "create":
+    case "lock-ada":
       if (args.length < 2) {
-        throw new Error("usage: create <tokenName> <lovelace>");
+        throw new Error("usage: lock-ada <lovelace> <durationMinutes>");
       }
-      await create(args[0]!, args[1]!);
-      break;
-    case "redeem":
-      if (args.length < 1) {
-        throw new Error("usage: redeem <createTxHash>");
-      }
-      await redeem(args[0]!);
+      await lockAdaPosition(args[0]!, args[1]!);
       break;
     default:
-      throw new Error(`Unknown command "${command}". Use: status | create | redeem`);
+      throw new Error(`Unknown command "${command}". Use: status | lock-ada`);
   }
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(err instanceof Error ? err.message : String(err));
   process.exit(1);
 });
