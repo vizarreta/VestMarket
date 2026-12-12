@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/frontend.test.mjs",
+    "test": "node --test",
     "start": "node server.mjs",
     "dev": "node server.mjs"
   },
