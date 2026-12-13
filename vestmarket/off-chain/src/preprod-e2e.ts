@@ -25,11 +25,11 @@ async function waitForTx(
   provider: ChainProvider,
   txHash: string,
   tries = 60,
-): Promise<void> {
+) {
   for (let i = 0; i < tries; i++) {
     try {
       const utxos = await provider.fetchUTxOs(txHash);
-      if (utxos.length > 0) return;
+      if (utxos.length > 0) return utxos;
     } catch {
       // Not indexed yet
     }
@@ -187,14 +187,14 @@ async function main(): Promise<void> {
   });
   await locked.built.sign();
   await locked.built.submit();
-  await waitForTx(provider, locked.built.txHash);
+  const lockedOutputs = await waitForTx(provider, locked.built.txHash);
   console.log(`  Locked tx: ${locked.built.txHash}`);
 
   const core = seller.getCoreAddresses();
-  const vestingUtxo = (await provider.fetchUTxOs(locked.built.txHash)).find(
+  const vestingUtxo = lockedOutputs.find(
     (u) => u.output.address === core.linearVestingAddress,
   );
-  const sellerNftUtxo = (await provider.fetchUTxOs(locked.built.txHash)).find(
+  const sellerNftUtxo = lockedOutputs.find(
     (u) => getUtxoQuantity(u, locked.scripts.rightUnit) === 1n,
   );
   if (!vestingUtxo || !sellerNftUtxo) {
@@ -214,16 +214,11 @@ async function main(): Promise<void> {
   });
   await listTx.sign();
   await listTx.submit();
-  await waitForTx(provider, listTx.txHash);
+  const listedOutputs = await waitForTx(provider, listTx.txHash);
   console.log(`  Listed tx: ${listTx.txHash}`);
 
-  const sScripts = seller.getSettingsScripts({
-    txHash: vestingUtxo.input.txHash,
-    outputIndex: 0,
-  });
-  void sScripts;
-  const listingUtxo = (await provider.fetchUTxOs(listTx.txHash)).find((u) =>
-    Boolean(u.output.plutusData),
+  const listingUtxo = listedOutputs.find((u) =>
+    Boolean(u.output.plutusData) && getUtxoQuantity(u, locked.scripts.rightUnit) === 1n,
   );
   if (!listingUtxo) {
     throw new Error("Listing UTxO not found in listing transaction outputs");
@@ -239,10 +234,10 @@ async function main(): Promise<void> {
   });
   await buyTx.sign();
   await buyTx.submit();
-  await waitForTx(provider, buyTx.txHash);
+  const boughtOutputs = await waitForTx(provider, buyTx.txHash);
   console.log(`  Purchased tx: ${buyTx.txHash}`);
 
-  const buyerNftUtxo = (await provider.fetchUTxOs(buyTx.txHash)).find(
+  const buyerNftUtxo = boughtOutputs.find(
     (u) =>
       u.output.address === buyerAddress &&
       getUtxoQuantity(u, locked.scripts.rightUnit) === 1n,

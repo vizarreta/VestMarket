@@ -14,11 +14,11 @@ Configure secrets in `off-chain/.env.local` (copied from `off-chain/.env.example
 just -f off-chain/Justfile deploy-preprod --dry-run
 ```
 
-Writes `blueprint/deployments.preprod.json` with deterministic unparameterized script hashes (`linear_vesting`, `unspendable`) and byte lengths.
+Writes `blueprint/deployments.preprod.dry-run.json` with deterministic unparameterized script hashes (`linear_vesting`, `unspendable`) and byte lengths.
 
 ## 2. Live Preprod Deployment (Settings Singleton + Reference Scripts)
 
-From the VestMarket directory, first run `just build`. Copy the template to
+Set `$env:CARDANO_NETWORK="preprod"` in PowerShell or `export CARDANO_NETWORK=preprod` in bash. From the VestMarket directory, first run `just build`. Copy the template to
 `off-chain/.env.local` only if that file does not exist. Confirm it is ignored
 with `git check-ignore off-chain/.env.local`. Keep the file private.
 Use a [Demeter Blockfrost port](https://demeter.run/docs/blockfrost) for Preprod.
@@ -47,7 +47,7 @@ This executes deterministically:
 Verify environment readiness first:
 
 ```bash
-just -f off-chain/Justfile e2e-preprod -- --check
+just -f off-chain/Justfile e2e-preprod --check
 ```
 
 Execute the full two-wallet flow on Preprod:

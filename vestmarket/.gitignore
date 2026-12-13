@@ -5,6 +5,7 @@ dist/
 plutus.json
 # Generated code (e.g. blueprint bundled into the off-chain library)
 *.generated.ts
+blueprint/*.dry-run.json
 
 # Dependencies
 node_modules/
