@@ -57,13 +57,34 @@ VestMarket wraps a linear vesting position in a transferable custody right:
 ## Cardano Preprod Addresses & Policy Identifiers
 
 <!-- deployment:start -->
-**Offline build only.** The addresses below are derived from the blueprint. No confirmed deployment, settings policy ID or live settlement is claimed.
+Preprod deployment recorded 2026-12-13T12:18:58.287Z
+
+- Linear vesting address `addr_test1wry350fftucr2zts6nyqkemgeyzja62u08zunmvzkck6m0sx7ertl`
+- Reference host address `addr_test1wq5gl6nh5rm8f3sgp2ka3mfu5skdt2fqhu0spsxnucesdeqxrttf6`
+- Settings address `addr_test1wrp2fxwea47g9drerpt70rx6rjsqgy7dvu54ewsdrgpd7dsf79hs4`
+- Marketplace address `addr_test1wppgy2zzpg2ez56q570j2ukw0nvrcma3cutrgqhqwey5vwcp6wzl9`
+- Settings policy `c2a499d9ed7c82b4791857e78cda1ca00413cd67295cba0d1a02df36`
+- Settings transaction `1df02d4f39c79fc5af39fadb4b44b798ef53dc4c8130ac34f177d69c8d82b5a1`
+- Reference scripts transaction `dfab5ec8069143b8a6ed640926b598a423377fb7639443ca3e67db732a4b9bb0`
 <!-- deployment:end -->
 
 For a network session, supply your own `DEMETER_API_KEY` in the shell or ignored `off-chain/.env.local`, leave the local indexer blank, run `just frontend` and open `/index.html`. Connect a CIP-30 wallet set to Preprod. The local demo uses synthetic data. Never put a mnemonic in the frontend or in tracked files.
 
 
-> Run `just -f off-chain/Justfile deploy-preprod --dry-run` to regenerate [`blueprint/deployments.preprod.json`](blueprint/deployments.preprod.json). Live on-chain Preprod deployment and two-wallet settlement require setting `DEMETER_API_KEY`, funded `MNEMONIC`, and `MNEMONIC_BUYER` in [`off-chain/.env.local`](off-chain/.env.example) and executing the runbook in [`spec/preprod-runbook.md`](spec/preprod-runbook.md).
+### Confirmed two-wallet trade on Preprod
+
+The seller locked 10 tADA and listed the right for 6 tADA. After maturity,
+the buyer withdrew 10 tADA and retained the NFT. The run resumed from the confirmed
+listing after an indexer lookup failed. The position is now closed.
+
+- VEST_RIGHT policy ID `cb1cb6f3a87ed44d237ab478867a907fcd201755a1645a0239d8d1a7`
+- Claim router reward account `stake_test17rgtd5jau6tgwrrl00xa52xnnstd2lphf09xg3my7agzdhsas4yk5`
+- [Public transaction report](blueprint/e2e.preprod.json)
+
+[Settings](https://preprod.cardanoscan.io/transaction/1df02d4f39c79fc5af39fadb4b44b798ef53dc4c8130ac34f177d69c8d82b5a1) · [Reference scripts](https://preprod.cardanoscan.io/transaction/dfab5ec8069143b8a6ed640926b598a423377fb7639443ca3e67db732a4b9bb0) · [Lock](https://preprod.cardanoscan.io/transaction/0f7477177712f1410868f35dcb99cab92588d16137d883480e11669b0acf3f8f) · [List](https://preprod.cardanoscan.io/transaction/5841202c53cfd2f7d8826006de84160a78d7260ef2568be243d1d7be94b21d45) · [Buy](https://preprod.cardanoscan.io/transaction/2250c323132040bd5267ed98688074a0d974444da1baa914d91e14feb78a79b4) · [Claim](https://preprod.cardanoscan.io/transaction/5a1ff221e3d18506455a0a4a333a83a3595b2628a830f398a0ecc64fd9c33c3b)
+
+Use the [Preprod runbook](spec/preprod-runbook.md) to reproduce this with separate test wallets.
+Dry runs write `blueprint/deployments.preprod.dry-run.json` and preserve the live manifest.
 
 | Validator / Asset | Type | Hash / Preprod Bech32 Address |
 |-------------------|------|-------------------------------|
@@ -130,7 +151,8 @@ just clean       # Remove build artifacts and generated blueprint/plutus.json
 Copy [`.env.example`](.env.example) / [`off-chain/.env.example`](off-chain/.env.example) to `off-chain/.env.local` (gitignored) and provide `DEMETER_API_KEY`, `MNEMONIC`, and `MNEMONIC_BUYER`.
 
 ```bash
-just -f off-chain/Justfile deploy-preprod --dry-run   # Generate Preprod manifest offline
+just -f off-chain/Justfile deploy-preprod --dry-run   # Offline only
+# For live commands set CARDANO_NETWORK=preprod in your shell first.
 just -f off-chain/Justfile deploy-preprod                # Deploy Settings + CIP-33 reference scripts on Preprod
 just -f off-chain/Justfile e2e-preprod                   # Run Wallet A -> Wallet B Lock/List/Buy/Claim E2E on Preprod
 ```

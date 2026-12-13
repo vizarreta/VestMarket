@@ -1,0 +1,15 @@
+{
+  "network": "preprod",
+  "completedAtIso": "2026-12-13T12:23:16.102Z",
+  "sellerAddress": "addr_test1qrxsa6x55ueca9eym353r43yf3q63ak9ttja3h3gg5yx75tksq6uda26rg46f28fdlv4vh9p2076s22dmw8s7auyr47qnkwuvz",
+  "buyerAddress": "addr_test1qr7tj8kwwqze8ncc23w0glfdns6ajf8tmycpenzcyn50w48qhx8nxefu73d7exlljxernxpyphgxfgl30fzz09mh0jrshx669f",
+  "settingsPolicyId": "c2a499d9ed7c82b4791857e78cda1ca00413cd67295cba0d1a02df36",
+  "rightPolicyId": "cb1cb6f3a87ed44d237ab478867a907fcd201755a1645a0239d8d1a7",
+  "transactions": {
+    "deploySettings": "1df02d4f39c79fc5af39fadb4b44b798ef53dc4c8130ac34f177d69c8d82b5a1",
+    "lockVesting": "0f7477177712f1410868f35dcb99cab92588d16137d883480e11669b0acf3f8f",
+    "listRightNft": "5841202c53cfd2f7d8826006de84160a78d7260ef2568be243d1d7be94b21d45",
+    "buyListing": "2250c323132040bd5267ed98688074a0d974444da1baa914d91e14feb78a79b4",
+    "claimVesting": "5a1ff221e3d18506455a0a4a333a83a3595b2628a830f398a0ecc64fd9c33c3b"
+  }
+}

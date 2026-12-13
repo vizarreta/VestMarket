@@ -1,17 +1,41 @@
 {
   "network": "preprod",
-  "deployedAtIso": null,
-  "dryRun": true,
+  "deployedAtIso": "2026-12-13T12:18:58.287Z",
+  "dryRun": false,
   "validators": {
     "linearVesting": {
       "hash": "c91a3d295f30350970d4c80b6768c9052ee95c79c5c9ed82b62dadbe",
       "address": "addr_test1wry350fftucr2zts6nyqkemgeyzja62u08zunmvzkck6m0sx7ertl",
-      "bytes": 2017
+      "bytes": 2017,
+      "refTxHash": "dfab5ec8069143b8a6ed640926b598a423377fb7639443ca3e67db732a4b9bb0",
+      "refOutputIndex": 0
     },
     "unspendable": {
       "hash": "288fea77a0f674c6080aadd8ed3ca42cd5a920bf1f00c0d3e63306e4",
       "address": "addr_test1wq5gl6nh5rm8f3sgp2ka3mfu5skdt2fqhu0spsxnucesdeqxrttf6",
       "bytes": 94
+    },
+    "settings": {
+      "seedTxHash": "4e6e7d54f975b7afc91cf832179f6a20d827be8465d615c3023da43625d3bf5f",
+      "seedOutputIndex": 2,
+      "policyId": "c2a499d9ed7c82b4791857e78cda1ca00413cd67295cba0d1a02df36",
+      "assetNameHex": "53455454494e4753",
+      "address": "addr_test1wrp2fxwea47g9drerpt70rx6rjsqgy7dvu54ewsdrgpd7dsf79hs4",
+      "bytes": 2783,
+      "utxoTxHash": "1df02d4f39c79fc5af39fadb4b44b798ef53dc4c8130ac34f177d69c8d82b5a1",
+      "utxoOutputIndex": 0,
+      "refTxHash": "dfab5ec8069143b8a6ed640926b598a423377fb7639443ca3e67db732a4b9bb0",
+      "refOutputIndex": 2,
+      "feeBps": 250,
+      "treasuryAddress": "addr_test1qrxsa6x55ueca9eym353r43yf3q63ak9ttja3h3gg5yx75tksq6uda26rg46f28fdlv4vh9p2076s22dmw8s7auyr47qnkwuvz",
+      "updateDelayMs": 300000
+    },
+    "vestingMarket": {
+      "hash": "428228420a15915340a79f2572ce7cd83c6fb1c7163402e07649463b",
+      "address": "addr_test1wppgy2zzpg2ez56q570j2ukw0nvrcma3cutrgqhqwey5vwcp6wzl9",
+      "bytes": 1972,
+      "refTxHash": "dfab5ec8069143b8a6ed640926b598a423377fb7639443ca3e67db732a4b9bb0",
+      "refOutputIndex": 1
     },
     "vestingRightNft": {
       "bytes": 444,
