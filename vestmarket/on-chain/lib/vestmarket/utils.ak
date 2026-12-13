@@ -1,21 +1,18 @@
 use aiken/collection/dict
 use aiken/collection/list
-use aiken/collection/pairs
 use aiken/interval.{Finite, IntervalBound}
-use cardano/address.{Address, Credential, Script, VerificationKey}
+use cardano/address.{Address, Credential}
 use cardano/assets.{AssetName, Assets, PolicyId, ada_policy_id}
 use cardano/transaction.{
   Datum, InlineDatum, Input, Output, OutputReference, Transaction, ValidityRange,
 }
+use contracts_library/authorization
 use vestmarket/types.{bps_denominator, max_fee_bps}
 
 /// Verify authorization for either a verification key (signature) or a script
 /// credential (withdraw-0 presence in `tx.withdrawals`).
 pub fn credential_authorized(cred: Credential, tx: Transaction) -> Bool {
-  when cred is {
-    VerificationKey(vkh) -> list.has(tx.extra_signatories, vkh)
-    Script(sh) -> pairs.has_key(tx.withdrawals, Script(sh))
-  }
+  authorization.is_authorized(cred, tx.extra_signatories, tx.withdrawals)
 }
 
 /// Check that `value` contains no native assets at all (ADA only).

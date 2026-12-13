@@ -4,6 +4,11 @@ VestMarket is an OTC secondary market for Cardano linear vesting positions. A ho
 
 ## Actors
 
+Credential checks delegate to ContractsLibrary Aiken's `authorization.is_authorized`.
+A withdrawal proves script participation. The authorizing script must validate
+every action relying on it, including when multiple inputs share a credential.
+The datum and redeemer interfaces are unchanged.
+
 | Actor | Role |
 |---|---|
 | **Locker (Grantor)** | Locks ADA or native tokens into `linear_vesting` with a schedule and recovery deadline. Can cancel only strictly after `recovery_time`. |
