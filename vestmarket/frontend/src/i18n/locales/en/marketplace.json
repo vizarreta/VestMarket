@@ -1,4 +1,10 @@
 {
+  "budget": "Within my balance",
+  "soon": "Up to 60 days",
+  "deal": "Discount ≥ 15%",
+  "clearFilters": "Clear filters",
+  "compact": "Compact view",
+  "matchCount": "{{shown}} of {{total}} offers",
   "title": "Vesting Marketplace",
   "subtitle": "Buy and sell claim rights on locked Cardano assets.",
   "activeOffers": "Active offers",

@@ -8,6 +8,7 @@ import {
   createPosition,
   portfolio,
   migrateState,
+  matchesFilters,
   formatHistoryEntryText,
 } from "./market.js";
 import {
@@ -70,6 +71,13 @@ const sort = $("select");
 
 let page = "market";
 let favorites = false;
+const filters = new Set();
+let compact = false;
+function clearFilters() {
+  filters.clear();
+  search.value = "";
+  sort.value = "default";
+}
 let state = null;
 let lastNotice = null;
 let lastErrorMessageKey = null;
@@ -126,7 +134,7 @@ function token({ id, symbol, name }) {
     '<path d="M6 9l8 4q6-2 12 0l8-4-2 14q-12 15-24 0Z"/><path fill="#284fcc" d="M11 19l7 2-2 3zm18 0-7 2 2 3z"/>',
     '<path fill="#96fc64" stroke="#123e34" stroke-width="1.6" d="M8 33q-2-8 10-14Q7 6 23 6q12 0 10 10l-9 2q7 7-4 11l-1 4Z"/><circle fill="#153331" cx="23" cy="11" r="2"/>',
   ][index] || `<text x="20" y="28" text-anchor="middle" font-size="23" font-weight="800">${esc(symbol[0])}</text>`;
-  const bg = ["#1849e1", "#4974ef", "#24b787", "#00adb2", "#162844", "#6046de"][id % 6];
+  const bg = ["#1849e1", "#4974ef", "#24b787", "#00adb2", "#162844", "#6046de"][index];
   return `<div class="token"><svg viewBox="0 0 40 40" style="background:${bg}">${mark}</svg><div><b>${esc(symbol)}</b><small>${esc(name)} · #${101 + id}</small></div></div>`;
 }
 
@@ -147,7 +155,8 @@ function card(r) {
     <div class="amounts"><div><small>${esc(t("vesting:inVesting"))}</small><b>${esc(fmt(r.remaining))} ${esc(r.symbol)}</b></div>
     <div><small>${esc(r.price ? t("marketplace:price") : t("vesting:available"))}</small><b>${esc(r.price ? formatADA(r.price, { fromUnit: "ada" }) : `${fmt(r.available)} ${r.symbol}`)}</b></div></div>
     <div class="progress"><span>${esc(t("vesting:percentReleased", { pct: pctReleased }))}</span><span>${icon("clock")} ${remainingText}</span></div>
-    <progress max="100" value="${r.progress}"></progress>
+    <progress max="100" value="${r.progress}" aria-label="${esc(t("vesting:percentReleased",{pct:pctReleased}))}"></progress>
+    ${r.price ? `<div class="today"><small>${esc(t("vesting:availableToday"))}</small><strong>${esc(fmt(r.available))} ${esc(r.symbol)}</strong></div>` : ""}
     <button class="detail" type="button" data-id="${r.id}">${esc(ctaLabel)} ${icon("arrow")}</button>
   </article>`;
 }
@@ -240,6 +249,13 @@ function render() {
     .map(([label, value]) => `<div><small>${esc(label)}</small><b>${esc(String(value))}</b></div>`)
     .join("");
   $("#tools").hidden = !market;
+  $("#filters").hidden = !market;
+  $("#results").classList.toggle("compact", market && compact);
+  $("#compact").setAttribute("aria-pressed",String(compact));
+  for (const b of document.querySelectorAll("[data-filter]")) {
+    b.setAttribute("aria-pressed",String(filters.has(b.dataset.filter)));
+  }
+  $("#clearFilters").hidden = !(filters.size || search.value || sort.value !== "default");
 
   const tokens = Object.entries(tokenBalances(state));
   $("#balances").hidden = page !== "mine" || !tokens.length;
@@ -254,7 +270,7 @@ function render() {
   if (market) {
     visible = listed.filter(
       (r) =>
-        (!favorites || state.stars.includes(r.id)) &&
+        matchesFilters(r,state.balance,filters) && (!favorites || state.stars.includes(r.id)) &&
         `${r.symbol} ${r.name} #${101 + r.id}`.toLowerCase().includes(search.value.trim().toLowerCase()),
     );
     if (sort.value !== "default") {
@@ -262,6 +278,7 @@ function render() {
     }
   }
 
+  $("#matchCount").textContent = t("marketplace:matchCount",{shown:visible.length,total:listed.length});
   const history = page === "history";
   $("#results").classList.toggle("history", history);
   const content = history
@@ -343,6 +360,7 @@ function openDemoModal() {
     <button class="primary">${esc(t("common:resetSimulation"))}</button>`,
     () => {
       state = initial();
+      clearFilters();
       page = "market";
       favorites = false;
       search.value = "";
@@ -432,7 +450,16 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.id === "claim" || b.id === "theme" || b.closest(".vm-lang")) return;
   lastNotice = null;
-  if (b.dataset.page || b.id === "reset") {
+  if (b.dataset.filter) {
+    const key = b.dataset.filter;
+    if (filters.has(key)) filters.delete(key);
+    else filters.add(key);
+  } else if (b.id === "compact") {
+    compact = !compact;
+  } else if (b.id === "clearFilters") {
+    clearFilters();
+  } else if (b.dataset.page || b.id === "reset") {
+    clearFilters();
     page = b.dataset.page || "market";
     favorites = false;
     search.value = "";

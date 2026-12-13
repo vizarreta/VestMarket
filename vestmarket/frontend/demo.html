@@ -40,6 +40,14 @@
 <label><input type="search" data-i18n-placeholder="marketplace:searchPlaceholder" data-i18n-aria-label="marketplace:searchPlaceholder" placeholder="Buscar activo" aria-label="Buscar activo"></label>
 <select data-i18n-aria-label="marketplace:sortLabel" aria-label="Ordenar ofertas"><option value="default" data-i18n="marketplace:sortDefault">Destacadas</option><option value="discount" data-i18n="marketplace:sortDiscount">Mayor descuento</option><option value="price" data-i18n="marketplace:sortPrice">Menor precio</option><option value="days" data-i18n="marketplace:sortDays">Menor plazo</option></select>
 </section>
+<section id="filters">
+  <button data-filter="budget" aria-pressed="false" data-i18n="marketplace:budget"></button>
+  <button data-filter="soon" aria-pressed="false" data-i18n="marketplace:soon"></button>
+  <button data-filter="deal" aria-pressed="false" data-i18n="marketplace:deal"></button>
+  <button id="clearFilters" data-i18n="marketplace:clearFilters"></button>
+  <small id="matchCount" role="status"></small>
+  <button id="compact" aria-pressed="false" data-i18n="marketplace:compact"></button>
+</section>
 <section id="portfolio" hidden></section>
 <div id="balances" hidden></div>
 <div id="notice" role="status" aria-live="polite"></div>

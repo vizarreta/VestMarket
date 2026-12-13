@@ -300,3 +300,8 @@ export function transact(state,id,action,price,now = Date.now()) {
   } else throw codedError("OPERATION_UNAVAILABLE", "Operación no disponible");
   state.history.unshift(entry);
 }
+export function matchesFilters(row, balance, filters) {
+  return (!filters.has("budget") || (!row.owned && row.price <= balance)) &&
+    (!filters.has("soon") || row.days <= 60) &&
+    (!filters.has("deal") || row.discount >= 15);
+}

@@ -80,3 +80,13 @@ test("Fondos insuficientes y retiro de tokens sin cambiar saldo ADA",()=>{
   assert.equal(s.balance,0);
   assert.equal(s.rows[1].claimed,4500);
 });
+import { matchesFilters } from "../src/market.js";
+
+test("Los filtros combinados incluyen los límites y excluyen ofertas propias del presupuesto",()=>{
+  const filters=new Set(["budget","deal","soon"]);
+  const row={price:100,days:60,discount:15,owned:false};
+  assert.equal(matchesFilters(row,100,filters),true);
+  for(const change of [{price:101},{days:61},{discount:14},{owned:true}])
+    assert.equal(matchesFilters({...row,...change},100,filters),false);
+  assert.equal(matchesFilters({...row,owned:true},0,new Set()),true);
+});

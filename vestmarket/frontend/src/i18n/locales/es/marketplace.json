@@ -1,4 +1,10 @@
 {
+  "budget": "Dentro de mi saldo",
+  "soon": "Hasta 60 días",
+  "deal": "Descuento ≥ 15 %",
+  "clearFilters": "Limpiar filtros",
+  "compact": "Vista compacta",
+  "matchCount": "{{shown}} de {{total}} ofertas",
   "title": "Mercado de vesting",
   "subtitle": "Compra y vende derechos sobre activos bloqueados en Cardano.",
   "activeOffers": "Ofertas activas",
