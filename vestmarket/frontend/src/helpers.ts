@@ -1,3 +1,9 @@
+import {
+  formatADA,
+  formatDuration,
+  parseRegionalAdaToLovelace,
+} from "./i18n/formatters.js";
+
 export function matchesDeployment(network: string, deployment?: {
   network: string;
   dryRun: boolean;
@@ -18,13 +24,21 @@ const BPS_DENOMINATOR = 10_000n;
 
 export function ceilDiv(num: bigint, den: bigint): bigint {
   if (num <= 0n || den <= 0n) {
-    throw new Error("Price numerator and denominator must be positive");
+    const err = new Error("Price numerator and denominator must be positive") as Error & {
+      code?: string;
+    };
+    err.code = "NON_POSITIVE_NUMBER";
+    throw err;
   }
   return (num + den - 1n) / den;
 }
 
 export function computeProtocolFee(priceLovelace: bigint, feeBps: number): bigint {
-  if (priceLovelace <= 0n) throw new Error("Price must be positive");
+  if (priceLovelace <= 0n) {
+    const err = new Error("Price must be positive") as Error & { code?: string };
+    err.code = "NON_POSITIVE_NUMBER";
+    throw err;
+  }
   return (priceLovelace * BigInt(feeBps)) / BPS_DENOMINATOR;
 }
 
@@ -58,21 +72,28 @@ export function computeListingMetrics(params: {
   };
 }
 
-export function formatAda(lovelace: bigint, decimals = 2): string {
-  const sign = lovelace < 0n ? "-" : "";
-  const abs = lovelace < 0n ? -lovelace : lovelace;
-  const whole = abs / 1_000_000n;
-  const frac = (abs % 1_000_000n).toString().padStart(6, "0").slice(0, decimals);
-  return decimals > 0 ? `${sign}${whole.toLocaleString("en-US")}.${frac} ADA` : `${sign}${whole} ADA`;
+export function formatAda(lovelace: bigint, decimals = 2, language = "es"): string {
+  return formatADA(lovelace, {
+    language,
+    fromUnit: "lovelace",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: Math.max(decimals, 2),
+  });
 }
 
-export function adaInputToLovelace(adaStr: string): bigint {
-  const cleaned = adaStr.trim();
-  if (!/^\d+(\.\d{1,6})?$/.test(cleaned)) {
-    throw new Error("Enter a positive ADA amount with up to 6 decimal places.");
+export function adaInputToLovelace(adaStr: string, language = "es"): bigint {
+  try {
+    return parseRegionalAdaToLovelace(adaStr, language);
+  } catch (err) {
+    if (err instanceof Error && "code" in err) {
+      throw err;
+    }
+    const wrapped = new Error("Enter a positive ADA amount with up to 6 decimal places.") as Error & {
+      code?: string;
+    };
+    wrapped.code = "INVALID_ADA_AMOUNT";
+    throw wrapped;
   }
-  const [whole, frac = ""] = cleaned.split(".");
-  return BigInt(whole!) * 1_000_000n + BigInt(frac.padEnd(6, "0"));
 }
 
 export function hexToAscii(hex: string): string {
@@ -96,7 +117,11 @@ export function parseSeedInput(raw: string): { txHash: string; outputIndex: numb
   const trimmed = raw.trim();
   const match = /^([0-9a-fA-F]{64})#(\d+)$/.exec(trimmed);
   if (!match) {
-    throw new Error("Seed must be formatted as <64-hex txHash>#<outputIndex>");
+    const err = new Error("Seed must be formatted as <64-hex txHash>#<outputIndex>") as Error & {
+      code?: string;
+    };
+    err.code = "INVALID_SEED_FORMAT";
+    throw err;
   }
   return {
     txHash: match[1]!.toLowerCase(),
@@ -104,17 +129,8 @@ export function parseSeedInput(raw: string): { txHash: string; outputIndex: numb
   };
 }
 
-export function formatRelativeDuration(ms: number): string {
-  if (ms <= 0) return "now";
-  const totalSec = Math.floor(ms / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${mins}m`;
-  if (mins > 0) return `${mins}m ${secs}s`;
-  return `${secs}s`;
+export function formatRelativeDuration(ms: number, language = "es"): string {
+  return formatDuration(ms, { language });
 }
 
 export function safeValidFromMs(startTimeMs: number, nowMs = Date.now()): number {

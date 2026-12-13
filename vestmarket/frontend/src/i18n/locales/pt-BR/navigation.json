@@ -1,0 +1,19 @@
+{
+  "demoPageTitle": "VestMarket · Mercado de vesting",
+  "appPageTitle": "VestMarket — Mercado OTC secundário para Linear Vesting",
+  "appSubtitle": "Liquidez OTC secundária para posições de vesting linear na Cardano",
+  "market": "Mercado",
+  "myPositions": "Minhas posições",
+  "activity": "Atividade",
+  "claim": "Resgatar",
+  "settings": "Configurações",
+  "protocol": "Protocolo",
+  "demoMode": "Modo demo",
+  "openDemo": "Abrir modo demo",
+  "connectWallet": "Conectar carteira",
+  "disconnectWallet": "Desconectar carteira",
+  "darkMode": "Modo escuro",
+  "lightMode": "Modo claro",
+  "toggleTheme": "Alternar aparência",
+  "navLandmark": "Navegação principal"
+}

@@ -1,29 +1,53 @@
 <!doctype html>
 <html lang="es">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VestMarket · Mercado de vesting</title>
+<script>
+(()=>{
+  try{
+    const d=document.documentElement;
+    d.classList.add("vm-i18n-pending");
+    setTimeout(()=>d.classList.remove("vm-i18n-pending"),80);
+    const t=localStorage.getItem("vestmarket.theme");
+    d.classList.toggle("dark",t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches);
+    const raw=localStorage.getItem("vestmarket.language.v1");
+    const list=raw?[raw]:(Array.isArray(navigator.languages)&&navigator.languages.length?navigator.languages:[navigator.language]);
+    for(const item of list){
+      if(typeof item!=="string")continue;
+      const b=item.trim().replace(/_/g,"-").toLowerCase().split("-")[0];
+      if(b==="es"||b==="en"){d.lang=b;break;}
+      if(b==="pt"){d.lang="pt-BR";break;}
+    }
+  }catch{}
+})();
+</script>
 <link rel="stylesheet" href="demo.css">
+</head>
+<body>
 <header><div class="wrap">
-<strong><svg width="36" height="34" viewBox="0 0 36 34"><path fill="#6244ee" d="M0 3h10l9 17 9-17h8L20 33h-4Z"/><path fill="#a493ff" d="M14 3h10l-5 10Z"/></svg>VestMarket</strong>
-<nav><button data-page="market">Mercado</button><button data-page="mine">Mis posiciones</button><button data-page="history">Actividad</button></nav>
-<button id="demo">Modo demo</button><a href="index.html" aria-label="Conectar billetera">Conectar billetera</a>
+<strong><svg aria-hidden="true" width="36" height="34" viewBox="0 0 36 34"><path fill="#6244ee" d="M0 3h10l9 17 9-17h8L20 33h-4Z"/><path fill="#a493ff" d="M14 3h10l-5 10Z"/></svg>VestMarket</strong>
+<nav data-i18n-aria-label="navigation:navLandmark"><button data-page="market" data-i18n="navigation:market">Mercado</button><button data-page="mine" data-i18n="navigation:myPositions">Mis posiciones</button><button data-page="history" data-i18n="navigation:activity">Actividad</button></nav>
+<div id="langSelectorSlot"></div>
+<button id="demo" type="button" data-i18n="navigation:demoMode">Modo demo</button><a href="index.html" data-i18n-aria-label="navigation:connectWallet" aria-label="Conectar billetera"><span class="vm-btn-text" data-i18n="navigation:connectWallet">Conectar billetera</span></a>
 </div></header>
 <main class="wrap">
 <section id="hero"><svg aria-hidden="true" viewBox="0 0 1100 220" preserveAspectRatio="none"></svg>
 <h1></h1><p></p><div id="stats"></div></section>
 <section id="tools">
-<div id="tabs"><button id="all">Todas las ofertas</button><button id="stars">Favoritas</button></div>
-<label><input type="search" placeholder="Buscar activo" aria-label="Buscar activo"></label>
-<select aria-label="Ordenar ofertas"><option value="default">Destacadas</option><option value="discount">Mayor descuento</option><option value="price">Menor precio</option><option value="days">Menor plazo</option></select>
+<div id="tabs"><button id="all" type="button" data-i18n="marketplace:allOffers">Todas las ofertas</button><button id="stars" type="button"><span class="vm-btn-text" data-i18n="marketplace:favorites">Favoritas</span></button></div>
+<label><input type="search" data-i18n-placeholder="marketplace:searchPlaceholder" data-i18n-aria-label="marketplace:searchPlaceholder" placeholder="Buscar activo" aria-label="Buscar activo"></label>
+<select data-i18n-aria-label="marketplace:sortLabel" aria-label="Ordenar ofertas"><option value="default" data-i18n="marketplace:sortDefault">Destacadas</option><option value="discount" data-i18n="marketplace:sortDiscount">Mayor descuento</option><option value="price" data-i18n="marketplace:sortPrice">Menor precio</option><option value="days" data-i18n="marketplace:sortDays">Menor plazo</option></select>
 </section>
 <section id="portfolio" hidden></section>
 <div id="balances" hidden></div>
-<div id="notice" role="status"></div>
+<div id="notice" role="status" aria-live="polite"></div>
 <div id="results"></div>
-<footer>Simulación local · Precios ficticios · Sin fondos reales
-<div><button id="theme" aria-pressed="false">Modo oscuro</button></div></footer>
+<footer><span id="footerDisclaimer" data-i18n="common:demoFooterDisclaimer">Simulación local · Precios ficticios · Sin fondos reales</span>
+<div><button id="theme" type="button" aria-pressed="false" data-i18n="navigation:darkMode">Modo oscuro</button></div></footer>
 </main>
-<dialog><form><button type="button" id="close" aria-label="Cerrar">×</button><section></section></form></dialog>
+<dialog><form><button type="button" id="close" data-i18n-aria-label="common:close" aria-label="Cerrar">×</button><section></section></form></dialog>
 <script type="module" src="demo.js"></script>
+</body>
 </html>

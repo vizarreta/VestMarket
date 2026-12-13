@@ -2,10 +2,19 @@ set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 
 # Frontend component (Browser MeshJS + Demeter/Yaci proxy) — VestMarket
 
-build:
+[windows]
+_install:
+    @if (!(Test-Path node_modules/i18next/package.json)) { npm ci --no-audit --no-fund; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+
+[unix]
+_install:
+    @test -f node_modules/i18next/package.json || npm ci --no-audit --no-fund
+
+build: _install
     @node scripts/build.mjs
 
 test: build
+    @node scripts/validate-i18n.mjs
     @node --test
 
 dev *flags: build

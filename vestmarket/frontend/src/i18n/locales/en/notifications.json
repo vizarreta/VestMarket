@@ -1,0 +1,11 @@
+{
+  "simulationReset": "Simulation reset",
+  "demoTitle": "Demo mode",
+  "demoBalanceDescription": "You have {{balance}} in test funds. Purchases, withdrawals, and listings are saved only in this browser. Your own offers remain listed until you withdraw them.",
+  "demoResetWarning": "Resetting clears test operations and favorites.",
+  "manifestMismatch": "No matching live deployment manifest. Settings were not filled automatically.",
+  "trackingPolicy": "Tracking VEST_RIGHT policy {{policy}}.",
+  "txSigning": "Building & signing {{action}}...",
+  "txSubmittedDetail": "{{action}} submitted: {{txHash}}",
+  "mintedRightPolicy": "Minted VEST_RIGHT policy: {{policyId}}"
+}

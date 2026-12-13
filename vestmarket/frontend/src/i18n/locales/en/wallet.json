@@ -1,0 +1,22 @@
+{
+  "connectWallet": "Connect Wallet",
+  "disconnectWallet": "Disconnect Wallet",
+  "selectWallet": "Select wallet",
+  "walletConnected": "Wallet connected",
+  "walletUnavailable": "Wallet unavailable",
+  "noCip30Detected": "No CIP-30 wallet detected",
+  "connectionRejected": "Connection rejected",
+  "incompatibleNetwork": "Incompatible network",
+  "switchWalletNetwork": "Switch your wallet to {{network}} and reconnect.",
+  "insufficientBalance": "Insufficient balance",
+  "insufficientShortfall": "Insufficient balance · missing",
+  "pendingSignature": "Signature pending",
+  "txSubmitted": "Transaction submitted",
+  "txConfirmed": "Transaction confirmed",
+  "txRejected": "Transaction rejected",
+  "connectionError": "Connection error",
+  "loadingNetwork": "Loading network...",
+  "proxyStatus": "{{network}} · {{provider}} Proxy",
+  "readOnlyUnconfigured": "{{network}} · Read-only / Unconfigured",
+  "connectedDetail": "Connected CIP-30 wallet ({{walletId}}): {{address}}"
+}

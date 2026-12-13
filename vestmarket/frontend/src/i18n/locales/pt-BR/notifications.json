@@ -1,0 +1,11 @@
+{
+  "simulationReset": "Simulação reiniciada",
+  "demoTitle": "Modo demo",
+  "demoBalanceDescription": "Você dispõe de {{balance}} em saldo fictício. Compras, resgates e anúncios ficam salvos apenas neste navegador. Suas ofertas permanecem listadas até que você as retire.",
+  "demoResetWarning": "Reiniciar apaga as operações e os favoritos de teste.",
+  "manifestMismatch": "Nenhum manifesto implantado ativo correspondente; configurações não preenchidas automaticamente.",
+  "trackingPolicy": "Acompanhando política VEST_RIGHT {{policy}}.",
+  "txSigning": "Construindo e assinando {{action}}...",
+  "txSubmittedDetail": "{{action}} enviada: {{txHash}}",
+  "mintedRightPolicy": "NFT VEST_RIGHT cunhado na política: {{policyId}}"
+}

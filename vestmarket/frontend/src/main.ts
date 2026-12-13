@@ -29,14 +29,28 @@ import {
 import {
   adaInputToLovelace,
   evaluateOtcOffer,
-  formatAda,
-  formatRelativeDuration,
   hexToAscii,
   matchesDeployment,
   parseSeedInput,
   safeValidFromMs,
   shortHex,
 } from "./helpers.js";
+import {
+  applyDomTranslations,
+  defaultI18n,
+  formatADA,
+  formatDateTime,
+  formatDuration,
+  formatNumber,
+  formatPercentage,
+  formatTokenAmount,
+  getLanguage,
+  initI18n,
+  onLanguageChange,
+  t,
+  translateError,
+} from "./i18n/index.js";
+import { mountLanguageSelector } from "./i18n/language-selector.js";
 
 type RuntimeConfig = {
   providerKind: "blockfrost" | "yaci";
@@ -45,6 +59,7 @@ type RuntimeConfig = {
   providerUrl: string;
   yaciAdminUrl: string | null;
   missingReason: string | null;
+  missingReasonCode?: string | null;
   manifest: {
     hasBlueprint: boolean;
     blueprintValidators: number;
@@ -77,7 +92,14 @@ type ListingRow = {
   pairedVesting: VestingRow | null;
 };
 
+type StructuredLogEntry = {
+  ts: number;
+  key: string;
+  vars?: Record<string, string | number>;
+};
+
 const STORAGE_POLICIES_KEY = "vestmarket.watchedPolicies.v1";
+const THEME_STORAGE_KEY = "vestmarket.theme";
 
 function esc(value: string): string {
   return value
@@ -95,17 +117,20 @@ function el<T extends HTMLElement>(id: string): T {
 }
 
 class VestMarketApp {
-  private runtime!: RuntimeConfig;
+  private runtime?: RuntimeConfig;
   private provider?: VestMarketProvider;
   private wallet?: BrowserWallet;
   private walletAddress = "";
   private walletPaymentHash = "";
   private walletUtxos: UTxO[] = [];
+  private detectedWalletsCount = 0;
   private watchedPolicies = new Set<string>();
   private vestingRows: VestingRow[] = [];
   private listingRows: ListingRow[] = [];
   private activeSettingsUtxo: UTxO | null = null;
   private activeSettingsDatum: SettingsDatum | null = null;
+  private bannerSpec: { key: string; vars?: Record<string, string | number> } | null = null;
+  private logEntries: StructuredLogEntry[] = [{ ts: Date.now(), key: "activity:ready" }];
 
   private readonly offlineContract = hasBundledBlueprint()
     ? new VestMarketContract({
@@ -115,12 +140,53 @@ class VestMarketApp {
     : null;
 
   async init(): Promise<void> {
-    this.loadWatchedPolicies();
-    this.bindEvents();
-    await this.loadRuntimeConfig();
-    await this.populateWallets();
+    initI18n({ titleKey: "navigation:appPageTitle" });
+    try {
+      this.initTheme();
+      mountLanguageSelector(el<HTMLElement>("langSelectorSlot"), { i18n: defaultI18n });
+      applyDomTranslations(document);
+      this.loadWatchedPolicies();
+      this.bindEvents();
+      onLanguageChange(() => this.handleLanguageChange());
+      await this.loadRuntimeConfig();
+      await this.populateWallets();
+      this.renderContractSummary();
+      this.renderLogs();
+      await this.refreshAll();
+    } finally {
+      document.documentElement.classList.remove("vm-i18n-pending");
+    }
+  }
+
+  private initTheme(): void {
+    let preferred: string | null = null;
+    try {
+      preferred = localStorage.getItem(THEME_STORAGE_KEY);
+    } catch {
+      preferred = null;
+    }
+    this.applyTheme(preferred === "light");
+  }
+
+  private applyTheme(isLight: boolean): void {
+    document.documentElement.classList.toggle("light", isLight);
+    document.documentElement.classList.toggle("dark", !isLight);
+    const btn = el<HTMLButtonElement>("themeBtn");
+    btn.setAttribute("aria-pressed", String(!isLight));
+    btn.textContent = isLight
+      ? `☾ ${t("navigation:darkMode")}`
+      : `☀ ${t("navigation:lightMode")}`;
+  }
+
+  private handleLanguageChange(): void {
+    applyDomTranslations(document);
+    this.applyTheme(document.documentElement.classList.contains("light"));
+    this.renderChainBadge();
+    this.renderBanner();
     this.renderContractSummary();
-    await this.refreshAll();
+    this.renderWalletButtonAndEmptySelect();
+    this.renderAllTabs();
+    this.renderLogs();
   }
 
   private loadWatchedPolicies(): void {
@@ -155,20 +221,39 @@ class VestMarketApp {
     }
   }
 
-  private log(message: string): void {
-    const box = el<HTMLPreElement>("activityLog");
-    const stamp = new Date().toLocaleTimeString();
-    box.textContent = `[${stamp}] ${message}\n` + (box.textContent ?? "");
+  private logKey(key: string, vars?: Record<string, string | number>): void {
+    this.logEntries.unshift({ ts: Date.now(), key, vars });
+    if (this.logEntries.length > 100) this.logEntries.length = 100;
+    this.renderLogs();
   }
 
-  private showBanner(message: string | null): void {
+  private renderLogs(): void {
+    const box = el<HTMLPreElement>("activityLog");
+    if (this.logEntries.length === 0) {
+      box.textContent = "";
+      return;
+    }
+    box.textContent = this.logEntries
+      .map((entry) => {
+        const stamp = formatDateTime(entry.ts, { dateStyle: "short", timeStyle: "medium" });
+        return `[${stamp}] ${t(entry.key, entry.vars)}`;
+      })
+      .join("\n");
+  }
+
+  private setBanner(spec: { key: string; vars?: Record<string, string | number> } | null): void {
+    this.bannerSpec = spec;
+    this.renderBanner();
+  }
+
+  private renderBanner(): void {
     const banner = el<HTMLElement>("bannerArea");
-    if (!message) {
+    if (!this.bannerSpec) {
       banner.classList.add("hidden");
       banner.textContent = "";
       return;
     }
-    banner.textContent = message;
+    banner.textContent = t(this.bannerSpec.key, this.bannerSpec.vars);
     banner.classList.remove("hidden");
   }
 
@@ -184,6 +269,16 @@ class VestMarketApp {
           .forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
       });
     }
+
+    el<HTMLButtonElement>("themeBtn").addEventListener("click", () => {
+      const nextLight = !document.documentElement.classList.contains("light");
+      this.applyTheme(nextLight);
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, nextLight ? "light" : "dark");
+      } catch {
+        // Ignore storage errors
+      }
+    });
 
     el<HTMLButtonElement>("connectBtn").addEventListener("click", () => {
       void this.connectSelectedWallet();
@@ -208,14 +303,14 @@ class VestMarketApp {
       ev.preventDefault();
       const input = el<HTMLInputElement>("watchPolicyInput").value.trim().toLowerCase();
       if (!/^[0-9a-f]{56}$/.test(input)) {
-        this.log("Invalid policy ID: expected 56 hex characters.");
+        this.logKey("errors:invalidPolicyId");
         return;
       }
       this.saveWatchedPolicy(input);
       el<HTMLInputElement>("watchPolicyInput").value = "";
       this.renderWalletNfts();
       this.renderClaimTab();
-      this.log(`Tracking VestingRightNFT policy ${shortHex(input)}.`);
+      this.logKey("notifications:trackingPolicy", { policy: shortHex(input) });
     });
 
     el<HTMLFormElement>("listForm").addEventListener("submit", (ev) => {
@@ -249,18 +344,38 @@ class VestMarketApp {
     });
 
     el<HTMLButtonElement>("clearLogBtn").addEventListener("click", () => {
-      el<HTMLPreElement>("activityLog").textContent = "";
+      this.logEntries = [];
+      this.renderLogs();
     });
+  }
+
+  private renderChainBadge(): void {
+    const badge = el<HTMLElement>("chainBadge");
+    if (!this.runtime) {
+      badge.className = "pill pill-muted";
+      badge.textContent = t("wallet:loadingNetwork");
+      return;
+    }
+    if (this.runtime.ready) {
+      badge.className = "pill pill-ok";
+      badge.textContent = t("wallet:proxyStatus", {
+        network: this.runtime.network.toUpperCase(),
+        provider: this.runtime.providerKind.toUpperCase(),
+      });
+    } else {
+      badge.className = "pill pill-warn";
+      badge.textContent = t("wallet:readOnlyUnconfigured", {
+        network: this.runtime.network.toUpperCase(),
+      });
+    }
   }
 
   private async loadRuntimeConfig(): Promise<void> {
     const res = await fetch("/api/config");
     this.runtime = (await res.json()) as RuntimeConfig;
+    this.renderChainBadge();
 
-    const badge = el<HTMLElement>("chainBadge");
     if (this.runtime.ready) {
-      badge.className = "pill pill-ok";
-      badge.textContent = `${this.runtime.network.toUpperCase()} · ${this.runtime.providerKind.toUpperCase()} Proxy`;
       const absUrl = window.location.origin + this.runtime.providerUrl;
       if (this.runtime.providerKind === "yaci") {
         const adminUrl = this.runtime.yaciAdminUrl
@@ -270,22 +385,22 @@ class VestMarketApp {
       } else {
         this.provider = new BlockfrostProvider(absUrl) as unknown as VestMarketProvider;
       }
-      this.showBanner(null);
+      this.setBanner(null);
     } else {
-      badge.className = "pill pill-warn";
-      badge.textContent = `${this.runtime.network.toUpperCase()} · Read-only / Unconfigured`;
-      this.showBanner(this.runtime.missingReason);
+      this.setBanner(
+        this.runtime.missingReasonCode === "MISSING_PROVIDER_CONFIG" || !this.runtime.missingReason
+          ? { key: "errors:missingProviderConfig" }
+          : { key: "errors:missingProviderConfig" },
+      );
     }
 
     if (!this.runtime.manifest.hasBlueprint) {
-      this.showBanner(
-        "No compiled blueprint found. Run `just build-on-chain` and rebuild frontend.",
-      );
+      this.setBanner({ key: "errors:noBlueprint" });
     }
 
     const deployment = this.runtime.manifest.deployment;
     if (!matchesDeployment(this.runtime.network, deployment)) {
-      this.log("No matching live deployment manifest. Settings were not filled automatically.");
+      this.logKey("notifications:manifestMismatch");
       return;
     }
     const depSettings = deployment?.validators?.settings;
@@ -300,15 +415,34 @@ class VestMarketApp {
     }
   }
 
+  private renderWalletButtonAndEmptySelect(): void {
+    const btn = el<HTMLButtonElement>("connectBtn");
+    if (this.walletAddress) {
+      btn.textContent = shortHex(this.walletAddress, 12, 6);
+      btn.className = "btn btn-secondary";
+    } else {
+      btn.textContent = t("wallet:connectWallet");
+      btn.className = "btn btn-primary";
+    }
+
+    if (this.detectedWalletsCount === 0) {
+      const select = el<HTMLSelectElement>("walletSelect");
+      if (select.options.length > 0 && select.options[0]!.value === "") {
+        select.options[0]!.textContent = t("wallet:noCip30Detected");
+      }
+    }
+  }
+
   private async populateWallets(): Promise<void> {
     const select = el<HTMLSelectElement>("walletSelect");
     const connectBtn = el<HTMLButtonElement>("connectBtn");
     const wallets = await BrowserWallet.getAvailableWallets().catch(() => []);
+    this.detectedWalletsCount = wallets.length;
     select.innerHTML = "";
     if (wallets.length === 0) {
       const opt = document.createElement("option");
       opt.value = "";
-      opt.textContent = "No CIP-30 wallet detected";
+      opt.textContent = t("wallet:noCip30Detected");
       select.appendChild(opt);
       connectBtn.disabled = true;
       return;
@@ -324,40 +458,38 @@ class VestMarketApp {
 
   private async connectSelectedWallet(): Promise<void> {
     const walletId = el<HTMLSelectElement>("walletSelect").value;
-    if (!walletId) return;
+    if (!walletId || !this.runtime) return;
     try {
       const wallet = await BrowserWallet.enable(walletId);
-      if (await wallet.getNetworkId() !== this.getNetworkId()) {
-        throw new Error(`Switch your wallet to ${this.runtime.network} and reconnect.`);
+      if ((await wallet.getNetworkId()) !== this.getNetworkId()) {
+        throw new Error(t("wallet:switchWalletNetwork", { network: this.runtime.network }));
       }
       const address = await wallet.getChangeAddress();
       const cred = addressToCredential(address);
       this.wallet = wallet;
       this.walletAddress = address;
       this.walletPaymentHash = cred.type === "KEY" ? cred.hash : "";
-      const btn = el<HTMLButtonElement>("connectBtn");
-      btn.textContent = shortHex(this.walletAddress, 12, 6);
-      btn.className = "btn btn-secondary";
-      this.log(`Connected CIP-30 wallet (${walletId}): ${this.walletAddress}`);
+      this.renderWalletButtonAndEmptySelect();
+      this.logKey("wallet:connectedDetail", { walletId, address: this.walletAddress });
       await this.refreshAll();
     } catch (err) {
-      this.log(
-        `Wallet connection failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.logKey("errors:walletConnectionFailed", {
+        reason: translateError(err),
+      });
     }
   }
 
   private getNetworkId(): 0 | 1 {
-    return this.runtime.network === "mainnet" ? 1 : 0;
+    return this.runtime?.network === "mainnet" ? 1 : 0;
   }
 
   private getContract(): VestMarketContract {
     if (!hasBundledBlueprint()) {
-      throw new Error("Blueprint not bundled. Run `just build` first.");
+      throw new Error(t("errors:blueprintNotBundled"));
     }
     return new VestMarketContract({
       provider: this.provider,
-      network: this.runtime.network,
+      network: this.runtime?.network ?? "preprod",
       wallet: this.wallet as never,
     });
   }
@@ -411,7 +543,7 @@ class VestMarketApp {
   private renderContractSummary(): void {
     const target = el<HTMLElement>("contractSummary");
     if (!this.offlineContract) {
-      target.textContent = "Blueprint missing — run `just build-on-chain`.";
+      target.textContent = t("errors:blueprintMissingShort");
       return;
     }
     const core = this.offlineContract.getCoreAddresses();
@@ -446,9 +578,9 @@ class VestMarketApp {
           }
         }
       } catch (err) {
-        this.log(
-          `Failed reading wallet UTxOs: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        this.logKey("errors:readWalletUtxosFailed", {
+          reason: translateError(err),
+        });
       }
     } else {
       this.walletUtxos = [];
@@ -490,9 +622,9 @@ class VestMarketApp {
         });
     } catch (err) {
       this.vestingRows = [];
-      this.log(
-        `Failed querying linear_vesting UTxOs: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.logKey("errors:queryVestingFailed", {
+        reason: translateError(err),
+      });
     }
 
     this.activeSettingsUtxo = null;
@@ -513,9 +645,9 @@ class VestMarketApp {
           );
         }
       } catch (err) {
-        this.log(
-          `Failed querying Settings UTxO: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        this.logKey("errors:querySettingsFailed", {
+          reason: translateError(err),
+        });
       }
     }
 
@@ -544,9 +676,9 @@ class VestMarketApp {
             return { utxo, datum, pairedVesting };
           });
       } catch (err) {
-        this.log(
-          `Failed querying marketplace listings: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        this.logKey("errors:queryMarketFailed", {
+          reason: translateError(err),
+        });
       }
     }
 
@@ -589,11 +721,9 @@ class VestMarketApp {
     const box = el<HTMLElement>("walletNftList");
     const owned = this.findOwnedRightUtxos();
     if (owned.length === 0) {
-      box.innerHTML = `<p class="muted">${
-        this.wallet
-          ? "No VEST_RIGHT NFTs found in connected wallet."
-          : "Connect a CIP-30 wallet to detect VEST_RIGHT NFTs automatically."
-      }</p>`;
+      box.innerHTML = `<p class="muted">${esc(
+        this.wallet ? t("portfolio:noOwnedNfts") : t("portfolio:connectForNfts"),
+      )}</p>`;
       return;
     }
 
@@ -607,15 +737,15 @@ class VestMarketApp {
         );
         const refText = paired
           ? `${shortHex(paired.utxo.input.txHash, 8, 6)}#${paired.utxo.input.outputIndex}`
-          : "Not found on-chain";
+          : t("common:notFoundOnChain");
         return `
           <div class="position-card">
-            <div class="kv-row"><span class="k">Right Policy</span><span class="v">${esc(shortHex(policyId))}</span></div>
-            <div class="kv-row"><span class="k">NFT UTxO</span><span class="v">${esc(shortHex(utxo.input.txHash, 8, 6))}#${utxo.input.outputIndex}</span></div>
-            <div class="kv-row"><span class="k">Paired Vesting</span><span class="v">${esc(refText)}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("portfolio:rightPolicy"))}</span><span class="v">${esc(shortHex(policyId))}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("portfolio:nftUtxo"))}</span><span class="v">${esc(shortHex(utxo.input.txHash, 8, 6))}#${utxo.input.outputIndex}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("portfolio:pairedVesting"))}</span><span class="v">${esc(refText)}</span></div>
             <div class="btn-row">
               <button class="btn btn-secondary" data-prefill-list="${esc(policyId)}" data-prefill-ref="${paired ? esc(`${paired.utxo.input.txHash}#${paired.utxo.input.outputIndex}`) : ""}">
-                Prefill Listing Form
+                ${esc(t("marketplace:prefillListing"))}
               </button>
             </div>
           </div>
@@ -635,7 +765,7 @@ class VestMarketApp {
   private renderVestingPositions(): void {
     const box = el<HTMLElement>("vestingPositionsList");
     if (this.vestingRows.length === 0) {
-      box.innerHTML = `<p class="muted">No active linear_vesting UTxOs indexed yet.</p>`;
+      box.innerHTML = `<p class="muted">${esc(t("vesting:noActiveUtxos"))}</p>`;
       return;
     }
     const now = Date.now();
@@ -652,8 +782,8 @@ class VestMarketApp {
         const isAda = d.vestedPolicy === "";
         const unitLabel = isAda ? "ADA" : hexToAscii(d.vestedAssetNameHex);
         const amtLabel = isAda
-          ? `${formatAda(row.lockedAmount)} / ${formatAda(d.totalAmount)}`
-          : `${row.lockedAmount} / ${d.totalAmount} ${unitLabel}`;
+          ? `${formatADA(row.lockedAmount, { fromUnit: "lovelace" })} / ${formatADA(d.totalAmount, { fromUnit: "lovelace" })}`
+          : `${formatTokenAmount(row.lockedAmount, { decimals: 0 })} / ${formatTokenAmount(d.totalAmount, { decimals: 0, symbol: unitLabel })}`;
         const elapsedPct =
           now <= d.startTimeMs
             ? 0
@@ -669,20 +799,34 @@ class VestMarketApp {
         const canRecover = isLocker && now > d.recoveryTimeMs;
         const utxoRef = `${row.utxo.input.txHash}#${row.utxo.input.outputIndex}`;
 
+        const progressSummary = `${formatPercentage(elapsedPct)} (${t("vesting:endsIn", {
+          duration: formatDuration(d.endTimeMs - now),
+        })})`;
+        const roleLabel = routerOwner
+          ? t("portfolio:roleNftHolder")
+          : isLocker
+            ? t("portfolio:roleLocker")
+            : t("portfolio:roleObserver");
+        const recoveryDateText = formatDateTime(d.recoveryTimeMs, { includeTimeZoneName: true });
+
         return `
           <div class="position-card">
-            <div class="kv-row"><span class="k">Vesting UTxO</span><span class="v">${esc(shortHex(row.utxo.input.txHash, 8, 6))}#${row.utxo.input.outputIndex}</span></div>
-            <div class="kv-row"><span class="k">Remaining / Total</span><span class="v">${esc(amtLabel)}</span></div>
-            <div class="kv-row"><span class="k">Unlocked Progress</span><span class="v">${elapsedPct}% (ends in ${esc(formatRelativeDuration(d.endTimeMs - now))})</span></div>
+            <div class="kv-row"><span class="k">${esc(t("vesting:vestingUtxoLabel"))}</span><span class="v">${esc(shortHex(row.utxo.input.txHash, 8, 6))}#${row.utxo.input.outputIndex}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("vesting:remainingTotal"))}</span><span class="v">${esc(amtLabel)}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("vesting:unlockedProgress"))}</span><span class="v">${esc(progressSummary)}</span></div>
             <div class="progress-track"><div class="progress-fill" style="width:${elapsedPct}%"></div></div>
-            <div class="kv-row"><span class="k">Recovery After</span><span class="v">${esc(new Date(d.recoveryTimeMs).toLocaleString())}</span></div>
-            <div class="kv-row"><span class="k">Role Match</span><span class="v">${
-              routerOwner ? "NFT Holder" : isLocker ? "Locker" : "Observer"
-            }</span></div>
+            <div class="kv-row"><span class="k">${esc(t("vesting:recoveryAfter"))}</span><span class="v">${esc(recoveryDateText)}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("vesting:roleMatch"))}</span><span class="v">${esc(roleLabel)}</span></div>
             ${
               isLocker
                 ? `<button class="btn btn-danger" data-cancel-vesting="${esc(utxoRef)}" ${canRecover && this.wallet && this.provider ? "" : "disabled"}>
-                    ${canRecover ? "Reclaim Unclaimed (CancelVesting)" : `Recovery Locked (${esc(formatRelativeDuration(d.recoveryTimeMs - now))})`}
+                    ${esc(
+                      canRecover
+                        ? t("vesting:reclaimUnclaimedBtn")
+                        : t("vesting:recoveryLockedBtn", {
+                            duration: formatDuration(d.recoveryTimeMs - now),
+                          }),
+                    )}
                    </button>`
                 : ""
             }
@@ -709,14 +853,19 @@ class VestMarketApp {
       const priceDen = BigInt(el<HTMLInputElement>("listPriceDenInput").value.trim());
       const feeBps = this.activeSettingsDatum?.feeBps ?? 250;
       if (priceNum <= 0n || priceDen <= 0n) {
-        preview.textContent = "Price numerator and denominator must be > 0.";
+        preview.textContent = t("errors:priceFractionPositive");
         return;
       }
       const ask = (priceNum + priceDen - 1n) / priceDen;
       const fee = computeProtocolFee(ask, feeBps);
-      preview.textContent = `Effective Ask: ${formatAda(ask)} · Protocol Fee (${feeBps} bps): ${formatAda(fee)} · Net Seller: ${formatAda(ask - fee)}`;
+      preview.textContent = t("marketplace:effectiveAskPreview", {
+        ask: formatADA(ask, { fromUnit: "lovelace" }),
+        feeBps,
+        fee: formatADA(fee, { fromUnit: "lovelace" }),
+        net: formatADA(ask - fee, { fromUnit: "lovelace" }),
+      });
     } catch {
-      preview.textContent = "Enter valid integer price numerator and denominator.";
+      preview.textContent = t("errors:invalidIntegerFraction");
     }
   }
 
@@ -731,12 +880,18 @@ class VestMarketApp {
     );
 
     if (this.listingRows.length === 0) {
-      box.innerHTML = `<p class="muted">No open listings at vesting_market. Use "List Vesting Right NFT" or specify your Settings Policy ID.</p>`;
-      strip.innerHTML = `<span class="metric-note">No active listings to benchmark.</span>`;
+      box.innerHTML = `<p class="muted">${esc(t("marketplace:emptyOrderBook"))}</p>`;
+      strip.innerHTML = `<span class="metric-note">${esc(t("marketplace:emptyBenchmark"))}</span>`;
       return;
     }
 
-    strip.innerHTML = `<span class="metric-note">Showing ${this.listingRows.length} active OTC listing(s) · Protocol fee: ${feeBps} bps (${(feeBps / 100).toFixed(2)}%)</span>`;
+    strip.innerHTML = `<span class="metric-note">${esc(
+      t("marketplace:benchmarkSummary", {
+        count: this.listingRows.length,
+        feeBps,
+        feePct: formatPercentage(feeBps / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      }),
+    )}</span>`;
 
     box.innerHTML = this.listingRows
       .map((row) => {
@@ -762,50 +917,50 @@ class VestMarketApp {
 
         return `
           <div class="position-card">
-            <div class="kv-row"><span class="k">Right Policy</span><span class="v">${esc(shortHex(d.nftPolicy))}</span></div>
-            <div class="kv-row"><span class="k">Seller</span><span class="v">${esc(shortHex(d.sellerAddress, 12, 8))}</span></div>
-            <div class="kv-row"><span class="k">Locked Balance</span><span class="v">${
+            <div class="kv-row"><span class="k">${esc(t("portfolio:rightPolicy"))}</span><span class="v">${esc(shortHex(d.nftPolicy))}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("marketplace:seller"))}</span><span class="v">${esc(shortHex(d.sellerAddress, 12, 8))}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("marketplace:lockedBalance"))}</span><span class="v">${
               v
                 ? isAda
-                  ? esc(formatAda(remaining))
-                  : `${remaining} ${esc(hexToAscii(v.datum.vestedAssetNameHex))}`
-                : "Pairing pending / claimed"
+                  ? esc(formatADA(remaining, { fromUnit: "lovelace" }))
+                  : esc(formatTokenAmount(remaining, { decimals: 0, symbol: hexToAscii(v.datum.vestedAssetNameHex) }))
+                : esc(t("marketplace:pairingPending"))
             }</span></div>
 
             <div class="metrics-grid">
               <div class="metric-box">
-                <span class="label">Ask Price (ADA)</span>
-                <span class="val">${esc(formatAda(evalRes.askPriceLovelace))}</span>
+                <span class="label">${esc(t("marketplace:askPriceHeader"))}</span>
+                <span class="val">${esc(formatADA(evalRes.askPriceLovelace, { fromUnit: "lovelace" }))}</span>
               </div>
               <div class="metric-box">
-                <span class="label">Discount vs Spot</span>
-                <span class="val val-accent">${v ? `${evalRes.metrics.discountPct.toFixed(2)}%` : "N/A"}</span>
+                <span class="label">${esc(t("marketplace:discountVsSpot"))}</span>
+                <span class="val val-accent">${v ? esc(formatPercentage(evalRes.metrics.discountPct, { maximumFractionDigits: 2 })) : esc(t("common:unavailableShort"))}</span>
               </div>
               <div class="metric-box">
-                <span class="label">Implied Return to End</span>
-                <span class="val val-amber">${v ? `${evalRes.metrics.impliedReturnPct.toFixed(2)}%` : "N/A"}</span>
+                <span class="label">${esc(t("marketplace:impliedReturnToEnd"))}</span>
+                <span class="val val-amber">${v ? esc(formatPercentage(evalRes.metrics.impliedReturnPct, { maximumFractionDigits: 2 })) : esc(t("common:unavailableShort"))}</span>
               </div>
               <div class="metric-box">
-                <span class="label">Annualized APR</span>
+                <span class="label">${esc(t("marketplace:annualizedApr"))}</span>
                 <span class="val">${
                   v && evalRes.metrics.annualizedAprPct !== null
-                    ? `${evalRes.metrics.annualizedAprPct.toFixed(1)}%`
-                    : "Vested / N/A"
+                    ? esc(formatPercentage(evalRes.metrics.annualizedAprPct, { maximumFractionDigits: 1 }))
+                    : esc(t("marketplace:vestedNa"))
                 }</span>
               </div>
             </div>
 
-            <div class="kv-row"><span class="k">Fee / Seller Net</span><span class="v">${esc(formatAda(evalRes.protocolFeeLovelace))} / ${esc(formatAda(evalRes.sellerNetLovelace))}</span></div>
-            <div class="kv-row"><span class="k">Ends In</span><span class="v">${v ? esc(formatRelativeDuration(endTimeMs - now)) : "N/A"}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("marketplace:feeSellerNet"))}</span><span class="v">${esc(formatADA(evalRes.protocolFeeLovelace, { fromUnit: "lovelace" }))} / ${esc(formatADA(evalRes.sellerNetLovelace, { fromUnit: "lovelace" }))}</span></div>
+            <div class="kv-row"><span class="k">${esc(t("marketplace:endsIn"))}</span><span class="v">${v ? esc(formatDuration(endTimeMs - now)) : esc(t("common:unavailableShort"))}</span></div>
 
             <div class="btn-row">
               <button class="btn btn-primary" data-buy-listing="${esc(refKey)}" ${this.wallet && this.provider && this.activeSettingsUtxo ? "" : "disabled"}>
-                Buy Right NFT
+                ${esc(t("marketplace:buyRightNft"))}
               </button>
               ${
                 isSeller
                   ? `<button class="btn btn-danger" data-cancel-listing="${esc(refKey)}" ${this.wallet && this.provider ? "" : "disabled"}>
-                      Cancel Listing
+                      ${esc(t("marketplace:cancelListingBtn"))}
                      </button>`
                   : ""
               }
@@ -840,11 +995,9 @@ class VestMarketApp {
     const box = el<HTMLElement>("claimPositionsList");
     const owned = this.findOwnedRightUtxos();
     if (owned.length === 0) {
-      box.innerHTML = `<p class="muted">${
-        this.wallet
-          ? "You hold no VEST_RIGHT NFTs to claim."
-          : "Connect a CIP-30 wallet holding a VEST_RIGHT NFT to claim unlocked tokens."
-      }</p>`;
+      box.innerHTML = `<p class="muted">${esc(
+        this.wallet ? t("vesting:noClaimableNftsConnected") : t("vesting:connectWalletToClaim"),
+      )}</p>`;
       return;
     }
 
@@ -858,29 +1011,29 @@ class VestMarketApp {
       if (!paired) {
         return `
           <div class="position-card">
-            <div class="kv-row"><span class="k">Right Policy</span><span class="v">${esc(shortHex(policyId))}</span></div>
-            <p class="muted">No active linear_vesting UTxO paired with router ${esc(shortHex(routerHash))}.</p>
+            <div class="kv-row"><span class="k">${esc(t("portfolio:rightPolicy"))}</span><span class="v">${esc(shortHex(policyId))}</span></div>
+            <p class="muted">${esc(t("vesting:noPairedVestingForRouter", { router: shortHex(routerHash) }))}</p>
           </div>
         `;
       }
       const d = paired.datum;
       const isAda = d.vestedPolicy === "";
       const claimLabel = isAda
-        ? formatAda(paired.claimable)
-        : `${paired.claimable} ${hexToAscii(d.vestedAssetNameHex)}`;
+        ? formatADA(paired.claimable, { fromUnit: "lovelace" })
+        : formatTokenAmount(paired.claimable, { decimals: 0, symbol: hexToAscii(d.vestedAssetNameHex) });
       const unvestedLabel = isAda
-        ? formatAda(paired.unvested)
-        : `${paired.unvested} ${hexToAscii(d.vestedAssetNameHex)}`;
+        ? formatADA(paired.unvested, { fromUnit: "lovelace" })
+        : formatTokenAmount(paired.unvested, { decimals: 0, symbol: hexToAscii(d.vestedAssetNameHex) });
       const refKey = `${paired.utxo.input.txHash}#${paired.utxo.input.outputIndex}`;
 
       return `
         <div class="position-card">
-          <div class="kv-row"><span class="k">Right Policy</span><span class="v">${esc(shortHex(policyId))}</span></div>
-          <div class="kv-row"><span class="k">Claim Router Hash</span><span class="v">${esc(shortHex(routerHash))}</span></div>
-          <div class="kv-row"><span class="k">Claimable Now</span><span class="v val-accent">${esc(claimLabel)}</span></div>
-          <div class="kv-row"><span class="k">Unvested Remaining</span><span class="v">${esc(unvestedLabel)}</span></div>
+          <div class="kv-row"><span class="k">${esc(t("portfolio:rightPolicy"))}</span><span class="v">${esc(shortHex(policyId))}</span></div>
+          <div class="kv-row"><span class="k">${esc(t("vesting:claimRouterHash"))}</span><span class="v">${esc(shortHex(routerHash))}</span></div>
+          <div class="kv-row"><span class="k">${esc(t("vesting:claimableNow"))}</span><span class="v val-accent">${esc(claimLabel)}</span></div>
+          <div class="kv-row"><span class="k">${esc(t("vesting:unvestedRemaining"))}</span><span class="v">${esc(unvestedLabel)}</span></div>
           <button class="btn btn-primary" data-claim-ref="${esc(refKey)}" data-claim-policy="${esc(policyId)}" ${paired.claimable > 0n && this.wallet && this.provider ? "" : "disabled"}>
-            ${paired.claimable > 0n ? `Claim ${esc(claimLabel)}` : "Nothing Claimable Yet"}
+            ${esc(paired.claimable > 0n ? t("vesting:claimAmountBtn", { amount: claimLabel }) : t("vesting:nothingClaimable"))}
           </button>
         </div>
       `;
@@ -906,7 +1059,7 @@ class VestMarketApp {
   private renderSettingsTab(): void {
     const panel = el<HTMLElement>("settingsStatusPanel");
     if (!this.activeSettingsDatum || !this.activeSettingsUtxo) {
-      panel.innerHTML = `<p class="muted">No active Settings UTxO found. Enter a Settings Seed or Policy ID in the bar above, or deploy a new Settings singleton.</p>`;
+      panel.innerHTML = `<p class="muted">${esc(t("settings:noActiveSettings"))}</p>`;
       return;
     }
 
@@ -915,46 +1068,60 @@ class VestMarketApp {
     const pendingHtml = s.pendingUpdate
       ? `
         <div class="position-card">
-          <div class="kv-row"><span class="k">Pending Fee</span><span class="v val-amber">${s.pendingUpdate.newFeeBps} bps</span></div>
-          <div class="kv-row"><span class="k">Pending Treasury</span><span class="v">${esc(shortHex(s.pendingUpdate.newTreasuryAddress, 12, 8))}</span></div>
-          <div class="kv-row"><span class="k">Pending Delay</span><span class="v">${s.pendingUpdate.newDelayMs} ms</span></div>
-          <div class="kv-row"><span class="k">Effective After</span><span class="v">${esc(new Date(s.pendingUpdate.effectiveAfterMs).toLocaleString())} (${esc(formatRelativeDuration(s.pendingUpdate.effectiveAfterMs - now))})</span></div>
+          <div class="kv-row"><span class="k">${esc(t("settings:pendingFee"))}</span><span class="v val-amber">${formatNumber(s.pendingUpdate.newFeeBps, { maximumFractionDigits: 0 })} bps</span></div>
+          <div class="kv-row"><span class="k">${esc(t("settings:pendingTreasury"))}</span><span class="v">${esc(shortHex(s.pendingUpdate.newTreasuryAddress, 12, 8))}</span></div>
+          <div class="kv-row"><span class="k">${esc(t("settings:pendingDelay"))}</span><span class="v">${formatNumber(s.pendingUpdate.newDelayMs, { maximumFractionDigits: 0 })} ms</span></div>
+          <div class="kv-row"><span class="k">${esc(t("settings:effectiveAfter"))}</span><span class="v">${esc(formatDateTime(s.pendingUpdate.effectiveAfterMs, { includeTimeZoneName: true }))} (${esc(formatDuration(s.pendingUpdate.effectiveAfterMs - now))})</span></div>
         </div>
       `
-      : `<p class="muted">No pending timelocked Settings update.</p>`;
+      : `<p class="muted">${esc(t("settings:noPendingUpdate"))}</p>`;
 
     panel.innerHTML = `
       <div class="position-card">
-        <div class="kv-row"><span class="k">Settings UTxO</span><span class="v">${esc(shortHex(this.activeSettingsUtxo.input.txHash, 8, 6))}#${this.activeSettingsUtxo.input.outputIndex}</span></div>
-        <div class="kv-row"><span class="k">Protocol Fee</span><span class="v val-accent">${s.feeBps} bps (${(s.feeBps / 100).toFixed(2)}%)</span></div>
-        <div class="kv-row"><span class="k">Treasury Address</span><span class="v">${esc(s.treasuryAddress)}</span></div>
-        <div class="kv-row"><span class="k">Admin Credential</span><span class="v">${esc(s.admin.type)}:${esc(shortHex(s.admin.hash))}</span></div>
-        <div class="kv-row"><span class="k">Update Timelock</span><span class="v">${s.updateDelayMs} ms (${esc(formatRelativeDuration(s.updateDelayMs))})</span></div>
+        <div class="kv-row"><span class="k">${esc(t("settings:settingsUtxo"))}</span><span class="v">${esc(shortHex(this.activeSettingsUtxo.input.txHash, 8, 6))}#${this.activeSettingsUtxo.input.outputIndex}</span></div>
+        <div class="kv-row"><span class="k">${esc(t("settings:protocolFee"))}</span><span class="v val-accent">${formatNumber(s.feeBps, { maximumFractionDigits: 0 })} bps (${esc(formatPercentage(s.feeBps / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 }))})</span></div>
+        <div class="kv-row"><span class="k">${esc(t("settings:treasuryAddress"))}</span><span class="v">${esc(s.treasuryAddress)}</span></div>
+        <div class="kv-row"><span class="k">${esc(t("settings:adminCredential"))}</span><span class="v">${esc(s.admin.type)}:${esc(shortHex(s.admin.hash))}</span></div>
+        <div class="kv-row"><span class="k">${esc(t("settings:updateTimelock"))}</span><span class="v">${formatNumber(s.updateDelayMs, { maximumFractionDigits: 0 })} ms (${esc(formatDuration(s.updateDelayMs))})</span></div>
       </div>
       ${pendingHtml}
     `;
   }
 
-  private async signAndSubmit(label: string, signAndSend: () => Promise<string>): Promise<void> {
+  private async signAndSubmit(action: string, signAndSend: () => Promise<string>): Promise<void> {
     try {
-      this.log(`Building & signing ${label}...`);
+      this.logKey("notifications:txSigning", { action });
       const txHash = await signAndSend();
-      this.log(`${label} submitted: ${txHash}`);
+      this.logKey("notifications:txSubmittedDetail", { action, txHash });
       await this.refreshAll();
     } catch (err) {
-      this.log(`${label} failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logKey("errors:txFailedDetail", {
+        action,
+        reason: translateError(err),
+      });
     }
   }
 
   private async handleLockPosition(): Promise<void> {
     if (!this.wallet || !this.provider) {
-      this.log("Connect a CIP-30 wallet and configure a chain provider first.");
+      this.logKey("errors:connectWalletAndProvider");
       return;
     }
     const assetType = el<HTMLSelectElement>("lockAssetType").value;
     const rawAmount = el<HTMLInputElement>("lockAmountInput").value.trim();
-    const totalAmount =
-      assetType === "ADA" ? adaInputToLovelace(rawAmount) : BigInt(rawAmount);
+    let totalAmount: bigint;
+    try {
+      totalAmount =
+        assetType === "ADA" ? adaInputToLovelace(rawAmount, getLanguage()) : BigInt(rawAmount);
+      if (totalAmount <= 0n) throw new Error("NON_POSITIVE_NUMBER");
+    } catch (err) {
+      this.logKey("errors:txFailedDetail", {
+        action: "LockVestingPosition",
+        reason: translateError(err),
+      });
+      return;
+    }
+
     const vestedPolicy =
       assetType === "ADA"
         ? ""
@@ -989,27 +1156,38 @@ class VestMarketApp {
       await built.sign();
       await built.submit();
       this.saveWatchedPolicy(scripts.rightPolicyId);
-      this.log(`Minted VEST_RIGHT policy: ${scripts.rightPolicyId}`);
+      this.logKey("notifications:mintedRightPolicy", { policyId: scripts.rightPolicyId });
       return built.txHash;
     });
   }
 
   private async handleCreateListing(): Promise<void> {
-    if (!this.wallet || !this.provider) return;
+    if (!this.wallet || !this.provider) {
+      this.logKey("errors:connectWalletAndProvider");
+      return;
+    }
     const resolved = this.getResolvedSettingsTarget();
     if (!resolved.settingsPolicyId) {
-      this.log("Enter Settings Seed or Settings Policy ID before listing.");
+      this.logKey("errors:enterSettingsFirst");
       return;
     }
     const rightPolicyId = el<HTMLInputElement>("listPolicyInput").value.trim().toLowerCase();
-    const vestingUtxoRef = parseSeedInput(
-      el<HTMLInputElement>("listVestingRefInput").value,
-    );
+    let vestingUtxoRef: { txHash: string; outputIndex: number };
+    try {
+      vestingUtxoRef = parseSeedInput(el<HTMLInputElement>("listVestingRefInput").value);
+    } catch (err) {
+      this.logKey("errors:txFailedDetail", {
+        action: "ListRightNFT",
+        reason: translateError(err),
+      });
+      return;
+    }
+
     const priceNum = BigInt(el<HTMLInputElement>("listPriceNumInput").value.trim());
     const priceDen = BigInt(el<HTMLInputElement>("listPriceDenInput").value.trim());
     const nft = this.findOwnedRightUtxos().find((n) => n.policyId === rightPolicyId);
     if (!nft) {
-      this.log(`Connected wallet does not hold VEST_RIGHT NFT for policy ${rightPolicyId}.`);
+      this.logKey("errors:missingRightNft", { policyId: rightPolicyId });
       return;
     }
 
@@ -1126,12 +1304,12 @@ class VestMarketApp {
 
   private async handleProposeSettings(): Promise<void> {
     if (!this.wallet || !this.provider || !this.activeSettingsUtxo || !this.activeSettingsDatum) {
-      this.log("Missing connected wallet or active Settings UTxO.");
+      this.logKey("errors:missingWalletOrSettings");
       return;
     }
     const resolved = this.getResolvedSettingsTarget();
     if (!resolved.settingsSeed) {
-      this.log("Settings Seed (txHash#index) is required to update Settings.");
+      this.logKey("errors:settingsSeedRequired");
       return;
     }
     const newFeeBps = Number(el<HTMLInputElement>("propFeeInput").value);
@@ -1159,7 +1337,7 @@ class VestMarketApp {
     if (!this.wallet || !this.provider || !this.activeSettingsUtxo) return;
     const resolved = this.getResolvedSettingsTarget();
     if (!resolved.settingsSeed) {
-      this.log("Settings Seed (txHash#index) is required.");
+      this.logKey("errors:settingsSeedRequired");
       return;
     }
     await this.signAndSubmit("ExecuteSettingsUpdate", async () => {
@@ -1179,7 +1357,7 @@ class VestMarketApp {
     if (!this.wallet || !this.provider || !this.activeSettingsUtxo) return;
     const resolved = this.getResolvedSettingsTarget();
     if (!resolved.settingsSeed) {
-      this.log("Settings Seed (txHash#index) is required.");
+      this.logKey("errors:settingsSeedRequired");
       return;
     }
     await this.signAndSubmit("CancelSettingsUpdate", async () => {
@@ -1197,5 +1375,6 @@ class VestMarketApp {
 
 const app = new VestMarketApp();
 void app.init().catch((err) => {
+  document.documentElement.classList.remove("vm-i18n-pending");
   console.error("Failed to initialize VestMarket UI:", err);
 });

@@ -101,6 +101,7 @@ export function createAppServer(options = {}) {
         providerUrl: cfg.clientProviderUrl,
         yaciAdminUrl: cfg.clientYaciAdminUrl,
         missingReason: cfg.missingReason,
+        missingReasonCode: cfg.missingReasonCode ?? null,
         manifest,
       });
     }

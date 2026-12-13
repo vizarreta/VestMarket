@@ -12,6 +12,167 @@ export const offers = [
   ["ADA","Cardano",1000,1000,0,64,36],
 ];
 
+function codedError(code, fallbackMessage) {
+  const err = new Error(fallbackMessage);
+  err.code = code;
+  return err;
+}
+
+const VALID_HISTORY_TYPES = new Set(["lock", "purchase", "claim", "list", "cancel", "legacy"]);
+
+export function normalizeHistoryEntry(entry, rows = []) {
+  if (!entry || typeof entry !== "object") return null;
+  const ts = Number.isFinite(entry.timestamp) ? entry.timestamp : (Number.isFinite(entry.now) ? entry.now : Date.now());
+  const id = Number.isInteger(entry.id) ? entry.id : 0;
+  const positionId = Number.isInteger(entry.positionId) ? entry.positionId : 101 + id;
+
+  if (typeof entry.type === "string" && VALID_HISTORY_TYPES.has(entry.type)) {
+    return {
+      ...entry,
+      id,
+      positionId,
+      timestamp: ts,
+      now: ts,
+    };
+  }
+
+  const raw = typeof entry.detail === "string" ? entry.detail.trim() : "";
+  if (!raw) {
+    return { id, positionId, type: "legacy", rawDetail: "", timestamp: ts, now: ts };
+  }
+
+  const lockMatch = /^Bloqueo\s*·\s*(\d+(?:\.\d+)?)\s+([A-Za-z0-9_]+)\s*·\s*(\d+)\s*d[ií]as?$/i.exec(raw);
+  if (lockMatch) {
+    return {
+      id,
+      positionId,
+      type: "lock",
+      asset: lockMatch[2],
+      amount: lockMatch[1],
+      days: Number(lockMatch[3]),
+      timestamp: ts,
+      now: ts,
+    };
+  }
+
+  const buyMatch = /^Compra\s*·\s*(\d+(?:\.\d+)?)\s+([A-Za-z0-9_]+)$/i.exec(raw);
+  if (buyMatch) {
+    return {
+      id,
+      positionId,
+      type: "purchase",
+      asset: buyMatch[2],
+      amount: buyMatch[1],
+      timestamp: ts,
+      now: ts,
+    };
+  }
+
+  const claimMatch = /^Retiro\s*·\s*(\d+(?:\.\d+)?)\s+([A-Za-z0-9_]+)$/i.exec(raw);
+  if (claimMatch) {
+    return {
+      id,
+      positionId,
+      type: "claim",
+      asset: claimMatch[2],
+      amount: claimMatch[1],
+      timestamp: ts,
+      now: ts,
+    };
+  }
+
+  const listMatch = /^Publicaci[oó]n\s*·\s*(\d+(?:\.\d+)?)\s+([A-Za-z0-9_]+)$/i.exec(raw);
+  if (listMatch) {
+    return {
+      id,
+      positionId,
+      type: "list",
+      asset: listMatch[2],
+      amount: listMatch[1],
+      timestamp: ts,
+      now: ts,
+    };
+  }
+
+  if (/^Oferta retirada$/i.test(raw)) {
+    const fallbackAsset = offers[id]?.[0] ?? (rows[id] ? "ADA" : "ADA");
+    return {
+      id,
+      positionId,
+      type: "cancel",
+      asset: fallbackAsset,
+      timestamp: ts,
+      now: ts,
+    };
+  }
+
+  return {
+    id,
+    positionId,
+    type: "legacy",
+    rawDetail: raw,
+    timestamp: ts,
+    now: ts,
+  };
+}
+
+export function migrateState(rawState) {
+  if (!rawState || typeof rawState !== "object") return null;
+  const rows = Array.isArray(rawState.rows) ? rawState.rows : [];
+  const rawHistory = Array.isArray(rawState.history) ? rawState.history : [];
+  const history = rawHistory
+    .map((entry) => normalizeHistoryEntry(entry, rows))
+    .filter(Boolean);
+  return {
+    start: Number.isFinite(rawState.start) ? rawState.start : Date.now(),
+    balance: Number.isFinite(rawState.balance) ? rawState.balance : 10000,
+    stars: Array.isArray(rawState.stars) ? rawState.stars : [],
+    rows,
+    history,
+  };
+}
+
+export function formatHistoryEntryText(entry, service) {
+  const normalized = normalizeHistoryEntry(entry);
+  if (!normalized) return "";
+  const formattedAmt = normalized.amount !== undefined
+    ? service.formatTokenAmount(normalized.amount, { decimals: 0 })
+    : "";
+
+  switch (normalized.type) {
+    case "purchase":
+      return service.t("activity:purchaseEntry", {
+        amount: formattedAmt,
+        asset: normalized.asset || "ADA",
+      });
+    case "claim":
+      return service.t("activity:claimEntry", {
+        amount: formattedAmt,
+        asset: normalized.asset || "ADA",
+      });
+    case "list":
+      return service.t("activity:listEntry", {
+        amount: formattedAmt,
+        asset: normalized.asset || "ADA",
+      });
+    case "cancel":
+      return service.t("activity:cancelEntry", {
+        asset: normalized.asset || "ADA",
+      });
+    case "lock":
+      return service.t("activity:lockEntry", {
+        amount: formattedAmt,
+        asset: normalized.asset || "ADA",
+        count: Number(normalized.days ?? 0),
+      });
+    case "legacy":
+    default:
+      return service.t("activity:legacyFallback", {
+        rawDetail: normalized.rawDetail ?? "",
+      });
+  }
+}
+
 export function initial(now = Date.now()) {
   return { start: now, balance: 10000, stars: [], history: [],
     rows: offers.map((o,id) => ({id, owned: !o[4], price:o[4], claimed:0})) };
@@ -19,13 +180,22 @@ export function initial(now = Date.now()) {
 
 export function createPosition(state,amount,days,now=Date.now()) {
   if (!Number.isSafeInteger(amount) || amount<1 || amount>state.balance)
-    throw Error("El monto debe ser positivo y no superar el saldo.");
+    throw codedError("INVALID_AMOUNT_OR_EXCEEDS_BALANCE", "El monto debe ser positivo y no superar el saldo.");
   if (!Number.isSafeInteger(days) || days<1 || days>3650)
-    throw Error("Elige entre 1 y 3650 días.");
+    throw codedError("INVALID_DAYS_RANGE", "Elige entre 1 y 3650 días.");
   const id=state.rows.length;
   state.rows.push({id,owned:true,price:0,claimed:0,amount,days,start:now});
   state.balance-=amount;
-  state.history.unshift({id,detail:"Bloqueo · "+amount+" ADA · "+days+" días",now});
+  state.history.unshift({
+    id,
+    positionId: 101 + id,
+    type: "lock",
+    asset: "ADA",
+    amount: String(amount),
+    days,
+    timestamp: now,
+    now,
+  });
 }
 
 export function portfolio(state,now=Date.now()) {
@@ -76,26 +246,57 @@ export function describe(state, row, now = Date.now()) {
 
 export function transact(state,id,action,price,now = Date.now()) {
   const row = state.rows.find(r=>r.id===id);
-  if (!row) throw Error("Posición inexistente");
+  if (!row) throw codedError("POSITION_NOT_FOUND", "Posición inexistente");
   const {available,symbol,remaining} = describe(state,row,now);
-  let detail;
+  let entry;
   if (action==="buy" && !row.owned && row.price>0) {
-    if (state.balance<row.price) throw Error("Saldo de prueba insuficiente");
-    detail = "Compra · "+row.price+" ADA";
+    if (state.balance<row.price) throw codedError("INSUFFICIENT_DEMO_BALANCE", "Saldo de prueba insuficiente");
+    entry = {
+      id,
+      positionId: 101 + id,
+      type: "purchase",
+      asset: "ADA",
+      amount: String(row.price),
+      timestamp: now,
+      now,
+    };
     state.balance -= row.price;
     row.owned = true;
     row.price = 0;
   } else if (action==="claim" && row.owned && !row.price && available>0) {
     row.claimed += available;
     if (symbol==="ADA") state.balance += available;
-    detail = "Retiro · "+available+" "+symbol;
+    entry = {
+      id,
+      positionId: 101 + id,
+      type: "claim",
+      asset: symbol,
+      amount: String(available),
+      timestamp: now,
+      now,
+    };
   } else if (action==="sell" && row.owned && !row.price && remaining &&
              Number.isSafeInteger(price) && price>0) {
     row.price = price;
-    detail = "Publicación · "+price+" ADA";
+    entry = {
+      id,
+      positionId: 101 + id,
+      type: "list",
+      asset: "ADA",
+      amount: String(price),
+      timestamp: now,
+      now,
+    };
   } else if (action==="cancel" && row.owned && row.price) {
     row.price = 0;
-    detail = "Oferta retirada";
-  } else throw Error("Operación no disponible");
-  state.history.unshift({id,detail,now});
+    entry = {
+      id,
+      positionId: 101 + id,
+      type: "cancel",
+      asset: symbol,
+      timestamp: now,
+      now,
+    };
+  } else throw codedError("OPERATION_UNAVAILABLE", "Operación no disponible");
+  state.history.unshift(entry);
 }

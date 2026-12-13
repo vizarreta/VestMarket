@@ -1,0 +1,22 @@
+{
+  "connectWallet": "Conectar carteira",
+  "disconnectWallet": "Desconectar carteira",
+  "selectWallet": "Selecionar carteira",
+  "walletConnected": "Carteira conectada",
+  "walletUnavailable": "Carteira indisponível",
+  "noCip30Detected": "Nenhuma carteira CIP-30 detectada",
+  "connectionRejected": "Conexão rejeitada",
+  "incompatibleNetwork": "Rede incompatível",
+  "switchWalletNetwork": "Altere sua carteira para a rede {{network}} e reconecte.",
+  "insufficientBalance": "Saldo insuficiente",
+  "insufficientShortfall": "Saldo insuficiente · faltam",
+  "pendingSignature": "Assinatura pendente",
+  "txSubmitted": "Transação enviada",
+  "txConfirmed": "Transação confirmada",
+  "txRejected": "Transação rejeitada",
+  "connectionError": "Erro de conexão",
+  "loadingNetwork": "Carregando rede...",
+  "proxyStatus": "{{network}} · Proxy {{provider}}",
+  "readOnlyUnconfigured": "{{network}} · Somente leitura / Não configurado",
+  "connectedDetail": "Carteira CIP-30 conectada ({{walletId}}): {{address}}"
+}

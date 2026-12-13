@@ -1,0 +1,18 @@
+{
+  "appName": "VestMarket",
+  "close": "Cerrar",
+  "clear": "Limpiar",
+  "cancel": "Cancelar",
+  "confirm": "Confirmar",
+  "refreshOnChain": "Actualizar estado en cadena",
+  "resetSimulation": "Reiniciar simulación",
+  "demoFooterDisclaimer": "Simulación local · Precios ficticios · Sin fondos reales",
+  "localSimulationNote": "Simulación local sin comisiones ni fondos reales.",
+  "notFoundOnChain": "No encontrada en cadena",
+  "unavailableShort": "—",
+  "relativeNow": "ahora",
+  "selectLanguage": "Seleccionar idioma",
+  "languageChangedAnnouncement": "Idioma cambiado a {{language}}",
+  "timezoneNotice": "Zona horaria local: {{timeZone}}",
+  "loading": "Cargando..."
+}

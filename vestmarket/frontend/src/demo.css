@@ -41,8 +41,30 @@ strong{font-size:24px;letter-spacing:-1px}
 nav{margin-left:4%;height:100%;gap:24px}
 nav button{height:100%;position:relative;color:var(--muted);padding:0 4px}
 nav .active:after{content:"";position:absolute;bottom:0;background:var(--purple);height:3px;left:0;right:0}
-#demo{margin-left:auto;color:#69541a;background:#fff6dc;font-size:13px;padding:7px 11px;border-radius:20px}
+#demo{margin-left:0;color:#69541a;background:#fff6dc;font-size:13px;padding:7px 11px;border-radius:20px;white-space:nowrap}
 #demo:before{content:"";background:#d59815;width:7px;height:7px;border-radius:50%}
+header a{flex-shrink:0}
+#langSelectorSlot{margin-left:auto;position:relative;flex-shrink:0}
+.vm-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.vm-lang{position:relative;display:inline-flex;align-items:center}
+.vm-lang-trigger{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;border:1px solid var(--edge);background:white;color:var(--ink);font-size:13px;font-weight:600;line-height:1.2;transition:border-color .18s ease,background-color .18s ease,color .18s ease}
+.vm-lang-trigger:hover,.vm-lang.is-open .vm-lang-trigger{border-color:var(--purple);color:var(--purple)}
+.vm-lang-trigger:focus-visible,.vm-lang-option:focus-visible,#theme:focus-visible,nav button:focus-visible,header a:focus-visible,#demo:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.vm-lang-chevron{transition:transform .18s ease}
+.vm-lang.is-open .vm-lang-chevron{transform:rotate(180deg)}
+.vm-lang-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:196px;margin:0;padding:6px;list-style:none;background:white;border:1px solid var(--edge);border-radius:12px;box-shadow:0 12px 30px #1919321f;z-index:80;opacity:0;transform:translateY(-4px);transition:opacity .15s ease,transform .15s ease}
+.vm-lang.is-open .vm-lang-menu{opacity:1;transform:translateY(0)}
+.vm-lang-menu[hidden]{display:none}
+.vm-lang-option{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+.vm-lang-option:hover{background:#f0edff;color:var(--purple)}
+.vm-lang-option.is-selected{color:var(--purple);background:#f5f4ff}
+.vm-lang-check-slot{display:inline-flex;width:16px;justify-content:center;visibility:hidden;color:var(--purple)}
+.vm-lang-option.is-selected .vm-lang-check-slot{visibility:visible}
+.dark .vm-lang-trigger,.dark .vm-lang-menu{background:#1c1d32;border-color:var(--edge);color:var(--ink)}
+.dark .vm-lang-menu{box-shadow:0 14px 34px #00000066}
+.dark .vm-lang-option:hover,.dark .vm-lang-option.is-selected{background:#393260;color:#ded9ff}
+.dark .vm-lang-check-slot{color:#b0a3ff}
+html.vm-i18n-pending body{visibility:hidden}
 a,.primary{background:var(--purple);color:white}
 a:hover,.primary:hover{background:#4731ba;color:white}
 #hero{margin:32px 0;position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(108deg,#efedff 25%,#e1ddff 70%,#cfc9ff);border:1px solid #dedafa;border-radius:22px;padding:32px 38px}
@@ -104,9 +126,10 @@ button:disabled{opacity:.5;cursor:default}
  header .wrap{gap:10px}
  article{padding:18px}
 }
-@media(max-width:860px){
- header .wrap{height:auto;flex-wrap:wrap;padding-top:13px}
- nav{order:4;width:100%;justify-content:space-around;height:46px}
+ @media(max-width:860px){
+  header .wrap{height:auto;flex-wrap:wrap;padding:12px 0;gap:8px}
+  nav{order:4;width:100%;justify-content:space-around;height:44px}
+  #langSelectorSlot{margin-left:auto}
  #tools{flex-wrap:wrap}
  #tools label{flex:1;min-width:0}
  #tabs{margin-right:20%}
@@ -133,5 +156,11 @@ button:disabled{opacity:.5;cursor:default}
  em{font-size:11px;padding:5px}
  .token{gap:6px}
  .token svg{width:36px}
+ @media(max-width:440px){
+  header .wrap{gap:6px}
+  #demo{padding:6px 8px;font-size:12px}
+  .vm-lang-trigger{padding:6px 8px;font-size:12px;gap:4px}
+  .vm-lang-menu{right:auto;left:0;max-width:calc(100vw - 24px)}
+ }
  .favorite{margin-left:2px}
 }

@@ -5,11 +5,15 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test",
+    "i18n:check": "node scripts/validate-i18n.mjs",
+    "test": "npm run i18n:check && node --test",
     "start": "node server.mjs",
     "dev": "node server.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "i18next": "^27.2.12"
   }
 }

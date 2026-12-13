@@ -1,0 +1,19 @@
+{
+  "demoPageTitle": "VestMarket · Vesting Marketplace",
+  "appPageTitle": "VestMarket — Secondary OTC Market for Linear Vesting",
+  "appSubtitle": "Secondary OTC Liquidity for Cardano Linear Vesting",
+  "market": "Marketplace",
+  "myPositions": "My Positions",
+  "activity": "Activity",
+  "claim": "Claim",
+  "settings": "Settings",
+  "protocol": "Protocol",
+  "demoMode": "Demo mode",
+  "openDemo": "Open Demo Mode",
+  "connectWallet": "Connect Wallet",
+  "disconnectWallet": "Disconnect Wallet",
+  "darkMode": "Dark mode",
+  "lightMode": "Light mode",
+  "toggleTheme": "Switch appearance",
+  "navLandmark": "Primary navigation"
+}

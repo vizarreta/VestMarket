@@ -86,7 +86,8 @@ export function resolveFrontendConfig(env, options = {}) {
       upstreamHeaders.project_id = demeterApiKey;
     }
   } else if (demeterApiKey) {
-    upstreamBaseUrl = `https://${demeterApiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
+    upstreamBaseUrl = `https://cardano-${network}.blockfrost-m1.dmtr.host/api/v0`;
+    upstreamHeaders.project_id = demeterApiKey;
   } else if (blockfrostProjectId) {
     upstreamBaseUrl = `https://cardano-${network}.blockfrost.io/api/v0`;
     upstreamHeaders.project_id = blockfrostProjectId;
@@ -104,6 +105,7 @@ export function resolveFrontendConfig(env, options = {}) {
     missingReason: upstreamBaseUrl
       ? null
       : "Configure DEMETER_API_KEY in off-chain/.env.local or start Yaci DevKit (INDEXER_URL in .env) to submit or query live chain UTxOs.",
+    missingReasonCode: upstreamBaseUrl ? null : "MISSING_PROVIDER_CONFIG",
   };
 }
 

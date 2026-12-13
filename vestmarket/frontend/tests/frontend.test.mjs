@@ -21,7 +21,7 @@ test("resolveFrontendConfig routes Demeter Blockfrost cleanly and prefers Yaci I
   assert.equal(preprod.ready, true);
   assert.equal(
     preprod.upstreamBaseUrl,
-    "https://secret_demeter_key_123.cardano-preprod.blockfrost-m1.demeter.run/api/v0",
+    "https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0",
   );
   assert.equal(preprod.clientProviderUrl, "/api/blockfrost");
 
@@ -96,8 +96,9 @@ test("HTTP proxy redacts DEMETER_API_KEY from /api/config and forwards /api/bloc
     assert.equal(capturedCalls.length, 1);
     assert.equal(
       capturedCalls[0].url,
-      `https://${secretKey}.cardano-preprod.blockfrost-m1.demeter.run/api/v0/epochs/latest/parameters`,
+      "https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0/epochs/latest/parameters",
     );
+    assert.equal(capturedCalls[0].headers.project_id, secretKey);
 
     const htmlRes = await fetch(`${baseUrl}/`);
     assert.equal(htmlRes.status, 200);

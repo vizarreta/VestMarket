@@ -140,9 +140,7 @@ export default { randomBytes, pbkdf2Sync, createHash };
 async function main() {
   mkdirSync(distDir, { recursive: true });
   copyFileSync(resolve(frontendDir, "demo.html"), resolve(distDir, "demo.html"));
-  for (const name of ["demo.css", "demo.js", "market.js"]) {
-    copyFileSync(resolve(frontendDir, "src", name), resolve(distDir, name));
-  }
+  copyFileSync(resolve(frontendDir, "src", "demo.css"), resolve(distDir, "demo.css"));
   const esbuild = await loadEsbuild();
 
   const injectBanner = `
@@ -156,9 +154,29 @@ if (typeof globalThis.global === "undefined") globalThis.global = globalThis;
   writeFileSync(bannerPath, injectBanner);
 
   const nodePaths = [
-    resolve(repoRoot, "off-chain", "node_modules"),
     resolve(frontendDir, "node_modules"),
+    resolve(repoRoot, "off-chain", "node_modules"),
   ].filter((p) => existsSync(p));
+
+  const demoResult = await esbuild.build({
+    entryPoints: [resolve(frontendDir, "src", "demo.js")],
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: ["es2022"],
+    sourcemap: true,
+    minify: true,
+    outfile: resolve(distDir, "demo.js"),
+    nodePaths,
+    define: {
+      "process.env.NODE_ENV": '"production"',
+    },
+    logLevel: "warning",
+  });
+
+  if (demoResult.errors.length > 0) {
+    process.exit(1);
+  }
 
   const result = await esbuild.build({
     entryPoints: [resolve(frontendDir, "src", "main.ts")],
