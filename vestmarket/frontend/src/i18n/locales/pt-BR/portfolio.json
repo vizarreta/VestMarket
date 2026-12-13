@@ -1,4 +1,13 @@
 {
+  "liquid": "Disponível para saque",
+  "pendingRelease": "A liberar",
+  "estimatedRemaining": "Valor a receber · Simulação",
+  "calendar": "Calendário de liberação total",
+  "scenario": "Simulador de retorno",
+  "assetChange": "Variação do token em ADA",
+  "atEnd": "Valor no vencimento",
+  "netChange": "Lucro ou perda",
+  "scenarioHint": "Estimativa sem taxas. Pressupõe que você mantenha todos os ativos até o vencimento.",
   "title": "Minhas posições",
   "subtitle": "Resgate ativos liberados ou anuncie seus direitos no mercado.",
   "availableBalance": "Saldo disponível: {{amount}}",

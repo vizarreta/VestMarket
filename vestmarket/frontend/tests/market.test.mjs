@@ -80,7 +80,26 @@ test("Fondos insuficientes y retiro de tokens sin cambiar saldo ADA",()=>{
   assert.equal(s.balance,0);
   assert.equal(s.rows[1].claimed,4500);
 });
-import { matchesFilters } from "../src/market.js";
+import { matchesFilters, releaseSummary, estimateReturn } from "../src/market.js";
+
+test("Dashboard excludes sales from withdrawals and orders releases",()=>{
+  const s=initial(0);
+  createPosition(s,500,10,0);
+  const result=releaseSummary(s,0);
+  assert.equal(result.schedule[0].end,864000000);
+  assert.equal(result.total,1500);
+  assert.equal(result.totals.liquid,640);
+  transact(s,8,"claim",null,0);
+  transact(s,8,"sell",300,0);
+  assert.deepEqual(releaseSummary(s,0).totals,{liquid:0,pending:500,listed:360});
+});
+
+test("Scenarios model gains and losses without repricing ADA",()=>{
+  const row={spot:100,price:80,symbol:"MIN"};
+  assert.equal(estimateReturn(row).returnPct,25);
+  assert.equal(estimateReturn(row,-50).difference,-30);
+  assert.equal(estimateReturn({...row,symbol:"ADA"},50).value,100);
+});
 
 test("Los filtros combinados incluyen los límites y excluyen ofertas propias del presupuesto",()=>{
   const filters=new Set(["budget","deal","soon"]);

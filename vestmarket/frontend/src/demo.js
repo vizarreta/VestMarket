@@ -9,6 +9,8 @@ import {
   portfolio,
   migrateState,
   matchesFilters,
+  releaseSummary,
+  estimateReturn,
   formatHistoryEntryText,
 } from "./market.js";
 import {
@@ -161,6 +163,28 @@ function card(r) {
   </article>`;
 }
 
+const ada = n => formatADA(n,{fromUnit:"ada"});
+function dashboard() {
+  const {schedule,totals,total}=releaseSummary(state);
+  if (!schedule.length) return "";
+  const segments=[
+    ["liquid",t("portfolio:liquid")],
+    ["pending",t("portfolio:pendingRelease")],
+    ["listed",t("portfolio:forSaleCount")],
+  ];
+  return `<div class="dashboard">
+    <section><small>${esc(t("portfolio:estimatedRemaining"))}</small><b>${esc(ada(total))}</b>
+    <div class="allocation" aria-hidden="true">${segments.map(([key])=>
+      `<i class="${key}" style="width:${100*totals[key]/total}%"></i>`).join("")}</div>
+    ${segments.map(([key,label])=>`<div class="legend"><span><i class="${key}"></i>${esc(label)}</span><strong>${esc(ada(totals[key]))}</strong></div>`).join("")}
+    </section>
+    <section><b>${esc(t("portfolio:calendar"))}</b>
+    <div class="dates">${schedule.map(r=>`<button type="button" data-id="${r.id}">
+      <span>${esc(formatDate(r.end))}</span>
+      <span>#${101+r.id} · ${esc(r.symbol)} ${icon("arrow")}</span>
+    </button>`).join("")}</div></section></div>`;
+}
+
 function renderPortfolio() {
   const panel = $("#portfolio");
   panel.hidden = page !== "mine";
@@ -188,6 +212,7 @@ function renderPortfolio() {
       .join("")}
     </div><button class="primary" type="button" id="create">${esc(t("portfolio:createPosition"))}</button>`;
 
+  panel.insertAdjacentHTML("beforeend",dashboard());
   $("#create").onclick = () => openCreateModal();
 }
 
@@ -369,7 +394,7 @@ function openDemoModal() {
   );
 }
 
-function details(id, draftPrice = "") {
+function details(id, draftPrice = "", change = 0) {
   const r = describe(state, state.rows[id]);
   const action = !r.owned ? "buy" : r.price ? "cancel" : "sell";
   const field = (k, v) => `<p class="line">${esc(k)}<b>${esc(v)}</b></p>`;
@@ -400,6 +425,13 @@ function details(id, draftPrice = "") {
     ${r.price ? field(t("marketplace:price"), formatADA(r.price, { fromUnit: "ada" })) + field(t("marketplace:comparison"), variation(r.discount)) : ""}
     ${field(t("portfolio:demoBalance"), formatADA(state.balance, { fromUnit: "ada" }))}
     ${action === "buy" ? field(state.balance < r.price ? t("wallet:insufficientShortfall") : t("portfolio:balanceAfterPurchase"), formatADA(Math.abs(state.balance - r.price), { fromUnit: "ada" })) : ""}
+    ${action==="buy" ? `<section class="scenario">
+      <b>${esc(t("portfolio:scenario"))}</b>
+      ${r.symbol==="ADA" ? "" : `<label for="change">${esc(t("portfolio:assetChange"))}<span id="changeLabel"></span></label>
+      <input id="change" type="range" min="-50" max="50" value="${Number(change)}" step="1">`}
+      <div id="forecast" aria-live="polite"></div>
+      <small>${esc(t("portfolio:scenarioHint"))}</small>
+    </section>` : ""}
     <p>${esc(t("common:localSimulationNote"))}</p>
     ${action === "sell"
       ? `<button type="button" id="claim" ${r.available ? "" : "disabled"}>${esc(t("vesting:withdrawAvailable"))}</button>
@@ -414,6 +446,19 @@ function details(id, draftPrice = "") {
     { kind: "detail", id },
   );
 
+  if (action==="buy") {
+    const slider = $("#change");
+    const update = () => {
+      const delta = slider?.valueAsNumber ?? 0;
+      if(slider) $("#changeLabel").textContent=percent(delta);
+      const result=estimateReturn(r,delta);
+      $("#forecast").innerHTML=field(t("portfolio:atEnd"),ada(result.value))+
+        field(t("portfolio:netChange"),ada(result.difference))+
+        field(t("marketplace:impliedReturnToEnd"),percent(result.returnPct));
+    };
+    if(slider) slider.oninput=update;
+    update();
+  }
   const price = $('input[name="price"]');
   if (price) {
     const updatePreview = () => {
@@ -485,7 +530,7 @@ onLanguageChange(() => {
   if (dialog.open && activeModal) {
     if (activeModal.kind === "detail") {
       const draftPrice = $('input[name="price"]')?.value ?? "";
-      details(activeModal.id, draftPrice);
+      details(activeModal.id, draftPrice, $("#change")?.valueAsNumber ?? 0);
     } else if (activeModal.kind === "create") {
       const draft = {
         amount: $('input[name="amount"]')?.value ?? "",

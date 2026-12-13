@@ -1,4 +1,13 @@
 {
+  "liquid": "Withdrawable today",
+  "pendingRelease": "Still locked",
+  "estimatedRemaining": "Unclaimed value · Simulation",
+  "calendar": "Full release calendar",
+  "scenario": "Return simulator",
+  "assetChange": "Token price change in ADA",
+  "atEnd": "Value at maturity",
+  "netChange": "Profit or loss",
+  "scenarioHint": "Estimate before fees. Assumes you hold all assets until maturity.",
   "title": "My Positions",
   "subtitle": "Claim unlocked assets or list your claim rights on the market.",
   "availableBalance": "Available balance: {{amount}}",

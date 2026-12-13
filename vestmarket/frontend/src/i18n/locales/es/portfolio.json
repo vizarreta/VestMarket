@@ -1,4 +1,13 @@
 {
+  "liquid": "Retirable hoy",
+  "pendingRelease": "Por liberar",
+  "estimatedRemaining": "Valor pendiente de retiro · Simulación",
+  "calendar": "Calendario de liberación total",
+  "scenario": "Simulador de retorno",
+  "assetChange": "Variación del token frente a ADA",
+  "atEnd": "Valor al vencimiento",
+  "netChange": "Ganancia o pérdida",
+  "scenarioHint": "Estimación sin comisiones. Supone que conservas todos los activos hasta el vencimiento.",
   "title": "Mis posiciones",
   "subtitle": "Retira activos liberados o publica tus derechos en el mercado.",
   "availableBalance": "Saldo disponible: {{amount}}",

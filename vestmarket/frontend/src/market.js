@@ -213,6 +213,29 @@ export function portfolio(state,now=Date.now()) {
   return {cost,value,returnPct:cost?100*(value-cost)/cost:null,upcoming};
 }
 
+export function releaseSummary(state, now = Date.now()) {
+  const schedule = state.rows.filter(row => row.owned)
+    .map(row => describe(state,row,now))
+    .filter(row => row.remaining > 0)
+    .sort((a,b) => a.end-b.end);
+  const totals = { liquid:0, pending:0, listed:0 };
+  for (const r of schedule) {
+    if (r.price) totals.listed += r.spot;
+    else {
+      const unlocked = r.available * r.spot / r.remaining;
+      totals.liquid += unlocked;
+      totals.pending += r.spot - unlocked;
+    }
+  }
+  return {schedule, totals, total:totals.liquid+totals.pending+totals.listed};
+}
+
+export function estimateReturn(row, changePct=0) {
+  const value = row.spot * (row.symbol === "ADA" ? 1 : 1 + changePct/100);
+  const difference = value - row.price;
+  return {value, difference, returnPct:100*difference/row.price};
+}
+
 export function tokenBalances(state) {
   const balances = {};
   for (const row of state.rows) {
