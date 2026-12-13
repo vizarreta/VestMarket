@@ -4,6 +4,12 @@
 
 VestMarket lets grant recipients sell remaining vesting rights to buyers for ADA without accelerating the original schedule. Use Node.js 24, npm, Just and Aiken v1.1.24. Run commands from this directory.
 
+## [Abrir la demo interactiva en Vercel](https://vestmarket-vestmarket.vercel.app/demo.html)
+
+Puedes comparar ofertas, simular una compra y consultar el calendario en **Mis posiciones** sin conectar una billetera. La demo usa activos ficticios y guarda las operaciones en tu navegador. El selector de idioma ofrece español, inglés y portugués de Brasil.
+
+Las operaciones en Cardano Preprod se realizaron por separado con dos billeteras de prueba. Consulta el [despliegue de los contratos](blueprint/deployments.preprod.json) y las [transacciones de bloqueo, venta y retiro](blueprint/e2e.preprod.json). Para usar la interfaz de billetera, ejecuta el servidor local con tu propia clave de proveedor.
+
 ## Probar la aplicación en español
 
 Ejecuta `just frontend` y abre [el mercado de demostración](http://127.0.0.1:3000/demo.html).

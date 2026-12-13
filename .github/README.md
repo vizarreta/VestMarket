@@ -6,6 +6,20 @@ Grant recipients can sell their remaining claim rights for ADA. A buyer receives
 
 [Project README and Preprod status](../vestmarket/README.md) | [Business pitch](../vestmarket/VestMarket-Pitch.pdf) | [Protocol](../vestmarket/spec/vestmarket.md)
 
+## [Try the interactive demo on Vercel](https://vestmarket-vestmarket.vercel.app/demo.html)
+
+Explore the marketplace without a wallet. Open an offer, simulate a purchase, then visit **My positions** to see the release schedule and available balance. Switch between English, Spanish and Brazilian Portuguese in the header.
+
+The hosted demo uses simulated assets and saves activity in your browser. It does not submit transactions to Cardano.
+
+### Verified on Cardano Preprod
+
+In a separate two-wallet test, the seller locked 10 tADA and sold the claim right for 6 tADA. At maturity, the buyer withdrew 10 tADA and retained the NFT.
+
+[Deployment manifest](../vestmarket/blueprint/deployments.preprod.json) | [Transaction report](../vestmarket/blueprint/e2e.preprod.json) | [Final withdrawal on Cardanoscan](https://preprod.cardanoscan.io/transaction/5a1ff221e3d18506455a0a4a333a83a3595b2628a830f398a0ecc64fd9c33c3b)
+
+## Run locally
+
 From the repository root, use Node.js 24, npm, Just and Aiken v1.1.24.
 
 ~~~sh
