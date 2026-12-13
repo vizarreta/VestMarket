@@ -15,7 +15,7 @@ const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
 export type Network = keyof typeof NETWORK_IDS;
 
 const demeterUrl = (network: Network, apiKey: string) =>
-  `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
+  `https://${apiKey}.cardano-${network}.blockfrost-m1.dmtr.host/api/v0`;
 
 export type ChainProvider = BlockfrostProvider | YaciProvider;
 

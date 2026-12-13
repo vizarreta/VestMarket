@@ -72,6 +72,9 @@ async function main(): Promise<void> {
   }
 
   const env = envResult.env;
+  if (env.network !== "preprod" || env.provider.kind !== "blockfrost") {
+    throw new Error("Preprod E2E requires Preprod and no local indexer.");
+  }
   const provider = createProvider(env.provider);
   const networkInput = await resolveNetwork(env, provider);
 

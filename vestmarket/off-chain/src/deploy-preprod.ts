@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -141,6 +141,9 @@ async function main(): Promise<void> {
       },
     };
     const outPath = resolve(repoRoot, "blueprint", `deployments.${networkName}.json`);
+    if (existsSync(outPath) && JSON.parse(readFileSync(outPath, "utf8")).dryRun === false) {
+      throw new Error("Refusing to overwrite a live deployment manifest with a dry run.");
+    }
     mkdirSync(dirname(outPath), { recursive: true });
     writeFileSync(outPath, JSON.stringify(manifest, null, 2) + "\n");
     console.log(`Dry-run manifest written to ${outPath}`);
@@ -161,6 +164,9 @@ async function main(): Promise<void> {
     );
   }
 
+  if (envResult.env.network !== "preprod" || envResult.env.provider.kind !== "blockfrost") {
+    throw new Error("Deployment requires Preprod and no local indexer.");
+  }
   const { contract, wallet, provider } = await createVestMarketContractFromEnv({
     env: envResult.env,
   });

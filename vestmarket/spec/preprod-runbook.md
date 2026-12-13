@@ -11,12 +11,25 @@ Configure secrets in `off-chain/.env.local` (copied from `off-chain/.env.example
 ## 1. Dry-Run Address & Size Manifest (No Keys Required)
 
 ```bash
-just -f off-chain/Justfile deploy-preprod -- --dry-run
+just -f off-chain/Justfile deploy-preprod --dry-run
 ```
 
 Writes `blueprint/deployments.preprod.json` with deterministic unparameterized script hashes (`linear_vesting`, `unspendable`) and byte lengths.
 
 ## 2. Live Preprod Deployment (Settings Singleton + Reference Scripts)
+
+From the VestMarket directory, first run `just build`. Copy the template to
+`off-chain/.env.local` only if that file does not exist. Confirm it is ignored
+with `git check-ignore off-chain/.env.local`. Keep the file private.
+Use a [Demeter Blockfrost port](https://demeter.run/docs/blockfrost) for Preprod.
+Run `node off-chain/scripts/test-wallets.mjs` locally to fill empty mnemonic fields
+with disposable keys. It prints public test addresses only. Never use these keys
+on mainnet. Fund both via the [test faucet](https://docs.cardano.org/cardano-testnet/tools/faucet/).
+Provide multiple UTxOs for collateral. Stop the local devnet and clear its
+connection via `just -f devnet/Justfile clean` first if it was used.
+The commands below spend test funds. After confirmation, run
+`node off-chain/scripts/record-preprod.mjs` to update the README from the
+manifest, then verify and commit both public files before the code deadline.
 
 ```bash
 just build
