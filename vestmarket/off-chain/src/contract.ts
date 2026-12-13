@@ -3,6 +3,7 @@ import {
   applyParamsToScript,
   builtinByteString,
   BuiltTx,
+  certificate,
   Data,
   deserializeAddress,
   deserializeDatum,
@@ -874,6 +875,8 @@ export class VestMarketContract {
     const built = await this.builder.build(
       [
         spend.pubKey({ utxo: seedUtxo, label: "rightSeed" }),
+        // Register the unique reward account before the router's first withdrawal.
+        certificate.legacyStakeRegistration({ stake: scripts.routerRewardAddress }),
         mint.plutus({
           script: { code: scripts.nftScript, version: LANGUAGE_VERSION },
           redeemer: { data: mConStr0([]) },

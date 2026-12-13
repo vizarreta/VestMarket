@@ -60,7 +60,7 @@ async function confirmed(
 }
 
 (canRun ? describe : describe.skip)("VestMarket round-trip on a Yaci devnet", () => {
-  it("runs Settings -> Lock -> List -> Buy -> Partial Claim", async () => {
+  it("runs Settings -> Lock -> List -> Buy -> Partial Claim -> Final Claim", async () => {
     const provider = new YaciProvider(indexerUrl, adminUrl);
 
     const makeWallet = async () => {
@@ -111,7 +111,7 @@ async function confirmed(
     const locked = await sellerContract.lockVestingPosition({
       initialHolderAddress: seller.address,
       startTimeMs: nowMs - 20_000,
-      endTimeMs: nowMs + 60_000,
+      endTimeMs: nowMs + 25_000,
       recoveryTimeMs: nowMs + 120_000,
       vestedPolicy: "",
       vestedAssetNameHex: "",
@@ -164,6 +164,28 @@ async function confirmed(
     await claimTx.sign();
     await claimTx.submit();
     await confirmed(provider, claimTx.txHash);
-    expect(claimTx.txHash).toMatch(/^[0-9a-f]{64}$/);
+    const continuation = (await provider.fetchAddressUTxOs(core.linearVestingAddress))
+      .find(u => u.input.txHash === claimTx.txHash);
+    expect(continuation).toBeDefined();
+    const right = (await provider.fetchAddressUTxOs(buyer.address)).find(u =>
+      u.input.txHash === claimTx.txHash &&
+      u.output.amount.some(a => a.unit === locked.scripts.rightUnit));
+    expect(right).toBeDefined();
+    const finalFrom = nowMs + 26_000;
+    await poll(() => provider.get("blocks/latest"), b => Number(b.time)*1000 >= finalFrom);
+    const final = await buyerContract.claimVesting({
+      vestingUtxo: continuation!,
+      rightPolicyId: locked.scripts.rightPolicyId,
+      holderNftUtxo: right!,
+      validFromMs: finalFrom,
+    });
+    await final.sign();
+    await final.submit();
+    await confirmed(provider, final.txHash);
+    const remaining = await provider.fetchAddressUTxOs(core.linearVestingAddress);
+    expect(remaining.some(u => [claimTx.txHash, final.txHash].includes(u.input.txHash))).toBe(false);
+    const payouts = await provider.fetchAddressUTxOs(buyer.address);
+    expect(payouts.some(u => u.input.txHash === final.txHash &&
+      u.output.amount.some(a => a.unit === locked.scripts.rightUnit && a.quantity === "1"))).toBe(true);
   }, 180_000);
 });

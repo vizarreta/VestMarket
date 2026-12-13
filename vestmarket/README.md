@@ -93,6 +93,29 @@ These earlier measurements do not describe the current build. Regenerate using [
 
 ## Commands
 
+### Require a live devnet for integration
+
+With Yaci DevKit 0.12.0 running a local node and Yaci Store on their default
+ports, use the provider script to publish the local endpoints. In PowerShell,
+from `vestmarket/`, run the following before testing. The strict flag turns a
+missing devnet into a failure. Do not commit local connection details.
+
+```powershell
+node devnet/scripts/set-env.mjs
+$env:CARDANO_INIT_REQUIRE_DEVNET = '1'
+just build
+just test
+```
+
+After testing, remove the process flag with `Remove-Item Env:CARDANO_INIT_REQUIRE_DEVNET`
+and clear local endpoints with `just -f devnet/Justfile clean` before switching
+to Preprod. Keep test wallets separate from real wallets.
+
+Locking a position registers a unique router reward account. The locker pays
+the stake deposit on top of the locked amount and transaction fee. Reclaiming
+that deposit is not implemented. The final withdrawal leaves the NFT in the
+buyer's wallet and closes the vesting output.
+
 ### Quick Start
 
 ```bash

@@ -114,6 +114,11 @@ Rules:
 
 Withdraw-0 router binding a specific `VestingRightNFT` 1-to-1 to a `linear_vesting` position (`beneficiary == Script(own_router_hash)`).
 
+The lock transaction registers the position-specific router reward account
+using a stake registration certificate. Even a zero withdrawal requires that
+account to exist. The locker funds the ledger deposit in addition to the
+vesting amount. This version does not reclaim that deposit on final claim.
+
 ```aiken
 pub type RouterRedeemer {
   holder_input_index: Int,
