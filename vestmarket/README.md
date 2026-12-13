@@ -1,5 +1,9 @@
 # VestMarket
 
+[Business pitch (PDF)](VestMarket-Pitch.pdf) · [Protocol](spec/vestmarket.md) · [Preprod instructions](spec/preprod-runbook.md)
+
+VestMarket lets grant recipients sell remaining vesting rights to buyers for ADA without accelerating the original schedule. Use Node.js 24, npm, Just and Aiken v1.1.24. Run commands from this directory.
+
 ## Probar la aplicación en español
 
 Ejecuta `just frontend` y abre [el mercado de demostración](http://127.0.0.1:3000/demo.html).
@@ -28,7 +32,7 @@ Secondary OTC marketplace for Cardano linear vesting positions, enabling holders
 
 ## Team
 
-- **vestmarket** — Solo builder track (Cardano DevX Hackathon)
+- **Carlos Adrian Vizarreta Checya** ([@vizarreta](https://github.com/vizarreta)) — VestMarket, solo builder (Cardano DevX Hackathon)
 
 ## Overview
 
@@ -44,7 +48,7 @@ VestMarket wraps a linear vesting position in a transferable custody right:
 | Component | Origin & Status | Description |
 |-----------|-----------------|-------------|
 | `cardano-init` monorepo & `.env` seam | Reused template + Windows `[windows]` recipes | Top-level `Justfile`, component `Justfile`s, `blueprint/` contract, `devnet/` harness |
-| `linear_vesting` & `settings` (`on-chain/validators/`) | Clean-room Aiken v1.1.24 implementation aligned with `ContractsLibrary` design | Standalone Aiken validators using `aiken-lang/stdlib v4.0.0` (built self-contained because offline/sandbox constraints blocked fetching external git dependencies; preserves `ContractsLibrary` withdraw-0 and timelocked `Settings` architecture) |
+| Credential authorization | [ContractsLibrary Aiken](https://github.com/input-output-hk/contracts-library-aiken/tree/14845802e638f57c1a241a667fcc3fda1ba042fe) | `on-chain/lib/vestmarket/utils.ak` calls `authorization.is_authorized` for signatures and script withdrawals. VestMarket defines the vesting schedule and settings transitions. |
 | `vesting_right_nft`, `vesting_claim_router`, `vesting_market`, `unspendable` | **New VestMarket code** | One-shot claim-right NFT, parameterized withdraw-0 claim router, OTC listing escrow with 9 security invariants, unspendable CIP-33 reference host |
 | `on-chain/lib/vestmarket/` (`types`, `utils`, `test_helpers`, `math.test`) | **New VestMarket code** | Shared datums/redeemers, rational math, anti-dust checks, 47 unit/adversarial tests, 3 property tests |
 | `off-chain/src/` (`contract.ts`, `node.ts`, `cli.ts`, `deploy-preprod.ts`, `preprod-e2e.ts`) | Base `node.ts`/`cli.ts` adapted + **New VestMarket SDK** | Browser-safe `VestMarketContract`, Plutus V3 codecs, deterministic Preprod deployer, two-wallet Preprod E2E script, Scalus UPLC test suite |
@@ -52,20 +56,27 @@ VestMarket wraps a linear vesting position in a transferable custody right:
 
 ## Cardano Preprod Addresses & Policy Identifiers
 
-> Run `just -f off-chain/Justfile deploy-preprod -- --dry-run` to regenerate [`blueprint/deployments.preprod.json`](blueprint/deployments.preprod.json). Live on-chain Preprod deployment and two-wallet settlement require setting `DEMETER_API_KEY`, funded `MNEMONIC`, and `MNEMONIC_BUYER` in [`off-chain/.env.local`](off-chain/.env.example) and executing the runbook in [`spec/preprod-runbook.md`](spec/preprod-runbook.md).
+<!-- deployment:start -->
+**Offline build only.** The addresses below are derived from the blueprint. No confirmed deployment, settings policy ID or live settlement is claimed.
+<!-- deployment:end -->
+
+For a network session, supply your own `DEMETER_API_KEY` in the shell or ignored `off-chain/.env.local`, leave the local indexer blank, run `just frontend` and open `/index.html`. Connect a CIP-30 wallet set to Preprod. The local demo uses synthetic data. Never put a mnemonic in the frontend or in tracked files.
+
+
+> Run `just -f off-chain/Justfile deploy-preprod --dry-run` to regenerate [`blueprint/deployments.preprod.json`](blueprint/deployments.preprod.json). Live on-chain Preprod deployment and two-wallet settlement require setting `DEMETER_API_KEY`, funded `MNEMONIC`, and `MNEMONIC_BUYER` in [`off-chain/.env.local`](off-chain/.env.example) and executing the runbook in [`spec/preprod-runbook.md`](spec/preprod-runbook.md).
 
 | Validator / Asset | Type | Hash / Preprod Bech32 Address |
 |-------------------|------|-------------------------------|
-| `linear_vesting` | Spend | Hash: `0c6e8724be3bae4be9d4f1db184991ccda96bc92811ef404993962d4`<br>Address: `addr_test1wqxxapeyhca6ujlf6ncakxzfj8xd494uj2q3aaqynyuk94qcf9aug` |
+| `linear_vesting` | Spend | Hash: `c91a3d295f30350970d4c80b6768c9052ee95c79c5c9ed82b62dadbe`<br>Address: `addr_test1wry350fftucr2zts6nyqkemgeyzja62u08zunmvzkck6m0sx7ertl` |
 | `unspendable` | Spend (CIP-33 reference host) | Hash: `288fea77a0f674c6080aadd8ed3ca42cd5a920bf1f00c0d3e63306e4`<br>Address: `addr_test1wq5gl6nh5rm8f3sgp2ka3mfu5skdt2fqhu0spsxnucesdeqxrttf6` |
 | `settings` (`"SETTINGS"`) | Mint + Spend | Parameterized at deploy time by one-shot `seed_utxo` (determines `settingsPolicyId` & `settingsAddress`) |
 | `vesting_market` | Spend | Parameterized by `(settings_policy_id, "SETTINGS")` |
 | `vesting_right_nft` (`"VEST_RIGHT"`) | Mint | Parameterized per vesting position by one-shot `seed_utxo` |
 | `vesting_claim_router` | Withdraw (0 ADA) | Parameterized per position by `(right_policy_id, "VEST_RIGHT")` |
 
-## Script Sizes & Execution Costs
+## Historical execution costs (before ContractsLibrary integration)
 
-Measured directly from [`blueprint/plutus.json`](blueprint/plutus.json) and `aiken check` (`aiken v1.1.24`, Plutus V3):
+These earlier measurements do not describe the current build. Regenerate using [`blueprint/plutus.json`](blueprint/plutus.json) and `aiken check` (`aiken v1.1.24`, Plutus V3):
 
 | Validator | Unparameterized Size | Representative Test Scenario | Memory Units | CPU Steps |
 |-----------|---------------------:|----------------------------|-------------:|----------:|
@@ -96,7 +107,7 @@ just clean       # Remove build artifacts and generated blueprint/plutus.json
 Copy [`.env.example`](.env.example) / [`off-chain/.env.example`](off-chain/.env.example) to `off-chain/.env.local` (gitignored) and provide `DEMETER_API_KEY`, `MNEMONIC`, and `MNEMONIC_BUYER`.
 
 ```bash
-just -f off-chain/Justfile deploy-preprod -- --dry-run   # Generate Preprod manifest offline
+just -f off-chain/Justfile deploy-preprod --dry-run   # Generate Preprod manifest offline
 just -f off-chain/Justfile deploy-preprod                # Deploy Settings + CIP-33 reference scripts on Preprod
 just -f off-chain/Justfile e2e-preprod                   # Run Wallet A -> Wallet B Lock/List/Buy/Claim E2E on Preprod
 ```
@@ -107,3 +118,22 @@ just -f off-chain/Justfile e2e-preprod                   # Run Wallet A -> Walle
 - Architecture & environment decision log: [`spec/decisions.md`](spec/decisions.md)
 - Preprod walkthrough & checklist: [`spec/preprod-runbook.md`](spec/preprod-runbook.md)
 - Progress & pending secret configuration notes: [`spec/progress.md`](spec/progress.md)
+
+## Internationalization (i18n)
+
+Both the local market simulation (`/demo.html`) and the connected CIP-30 wallet interface (`/index.html`) support full runtime localization without page reloads:
+
+- **Supported languages**: Spanish (`es`, regional locale `es-PE`, default and fallback), English (`en`, regional locale `en-US`), and Brazilian Portuguese (`pt-BR`, regional locale `pt-BR`).
+- **Detection & persistence**: Resolves `localStorage` (`vestmarket.language.v1`) -> `navigator.languages` -> `es` fallback, automatically updating `<html lang>` and `document.title`.
+- **Financial & timestamp safety**: Uses `Intl.NumberFormat` and `BigInt`-safe integer grouping for ADA/token balances, rejects ambiguous cross-locale decimal/thousand inputs, preserves exact contract timestamps, and stores language-neutral structured history records.
+- **Validation command**:
+
+```bash
+npm --prefix frontend run i18n:check
+```
+
+- **i18n documentation**:
+  - Architecture & API: [`docs/i18n.md`](docs/i18n.md)
+  - Frontend string audit: [`docs/i18n-audit.md`](docs/i18n-audit.md)
+  - Translator & contributor guide (including French `fr` example): [`docs/translation-guide.md`](docs/translation-guide.md)
+  - Verification & test report: [`docs/i18n-test-report.md`](docs/i18n-test-report.md)
