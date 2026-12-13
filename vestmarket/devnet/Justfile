@@ -32,7 +32,7 @@ test:
 
 [windows]
 test:
-    @if (Get-Command yaci-devkit -ErrorAction SilentlyContinue) { & "C:\Program Files\Git\bin\sh.exe" scripts/devnet-test.sh; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } } else { if ($env:CARDANO_INIT_REQUIRE_DEVNET) { Write-Error "yaci-devkit is not installed, but CARDANO_INIT_REQUIRE_DEVNET is set."; exit 1 }; Write-Output "• yaci-devkit not installed — running integration.test.mjs directly (checks ../.env or Docker devnet if running)."; node integration.test.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+    @if (Get-Command yaci-devkit -ErrorAction SilentlyContinue) { & "C:\Program Files\Git\bin\sh.exe" scripts/devnet-test.sh } else { node integration.test.mjs }; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # Start a PERSISTENT local devnet and publish its connection details to ../.env
 # so off-chain consumers can find it (use this when iterating on transactions,

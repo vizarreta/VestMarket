@@ -16,10 +16,10 @@ const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim()
 const canRun = indexerUrl !== "" && hasBundledBlueprint();
 const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
 
-if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
+if (requireDevnet && !canRun) {
   describe("VestMarket round-trip on a Yaci devnet", () => {
     it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is live)", () => {
-      throw new Error("Devnet is live but no bundled blueprint.");
+      throw new Error(indexerUrl ? "Missing bundled blueprint." : "Missing INDEXER_URL for required devnet test.");
     });
   });
 }
@@ -60,7 +60,7 @@ async function confirmed(
 }
 
 (canRun ? describe : describe.skip)("VestMarket round-trip on a Yaci devnet", () => {
-  it("runs Settings -> Lock -> Partial Claim -> List -> Buy -> Final Claim", async () => {
+  it("runs Settings -> Lock -> List -> Buy -> Partial Claim", async () => {
     const provider = new YaciProvider(indexerUrl, adminUrl);
 
     const makeWallet = async () => {
@@ -122,7 +122,8 @@ async function confirmed(
     await confirmed(provider, locked.built.txHash);
 
     const core = sellerContract.getCoreAddresses();
-    const vestingUtxo = (await provider.fetchAddressUTxOs(core.linearVestingAddress))[0]!;
+    const vestingUtxo = (await provider.fetchAddressUTxOs(core.linearVestingAddress))
+      .find(u => u.input.txHash === locked.built.txHash)!;
     const sellerNft = (await provider.fetchAddressUTxOs(seller.address)).find((u) =>
       u.output.amount.some((a) => a.unit === locked.scripts.rightUnit),
     )!;
@@ -141,7 +142,7 @@ async function confirmed(
 
     const listingUtxo = (
       await provider.fetchAddressUTxOs(deployed.scripts.marketAddress)
-    )[0]!;
+    ).find(u => u.input.txHash === listTx.txHash)!;
     const buyTx = await buyerContract.buyListing({
       settingsPolicyId: deployed.scripts.settingsPolicyId,
       settingsUtxo,
